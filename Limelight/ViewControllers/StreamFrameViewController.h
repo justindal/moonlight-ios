@@ -21,6 +21,9 @@
 #endif
 @property (nonatomic) StreamConfiguration* streamConfig;
 
+// Called once the stream has ended and this view controller is going away
+@property (nonatomic, copy, nullable) void (^dismissalHandler)(void);
+
 -(void)updatePreferredDisplayMode:(BOOL)streamActive;
 
 @end

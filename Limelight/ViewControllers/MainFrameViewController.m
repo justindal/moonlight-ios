@@ -27,6 +27,7 @@
 #import "TemporaryApp.h"
 #import "IdManager.h"
 #import "ConnectionHelper.h"
+#import "StreamConfigurationBuilder.h"
 
 #if !TARGET_OS_TV
 #import "Moonlight-Swift.h"
@@ -605,103 +606,8 @@ static NSMutableSet* hostList;
 }
 
 - (void) prepareToStreamApp:(TemporaryApp *)app {
-    _streamConfig = [[StreamConfiguration alloc] init];
-    _streamConfig.host = app.host.activeAddress;
-    _streamConfig.httpsPort = app.host.httpsPort;
-    _streamConfig.appID = app.id;
-    _streamConfig.appName = app.name;
-    _streamConfig.serverCert = app.host.serverCert;
-    
-    DataManager* dataMan = [[DataManager alloc] init];
-    TemporarySettings* streamSettings = [dataMan getSettingsForHost:app.host];
-    
-    _streamConfig.frameRate = [streamSettings.framerate intValue];
-    // Don't stream more FPS than the display can show
     UIScreen* screen = (self.view.window ?: [SceneDelegate activeWindow]).windowScene.screen;
-    if (screen != nil && _streamConfig.frameRate > screen.maximumFramesPerSecond) {
-        _streamConfig.frameRate = (int)screen.maximumFramesPerSecond;
-        Log(LOG_W, @"Clamping FPS to maximum refresh rate: %d", _streamConfig.frameRate);
-    }
-    
-    _streamConfig.height = [streamSettings.height intValue];
-    _streamConfig.width = [streamSettings.width intValue];
-#if TARGET_OS_TV
-    // Don't allow streaming 4K on the Apple TV HD
-    struct utsname systemInfo;
-    uname(&systemInfo);
-    if (strcmp(systemInfo.machine, "AppleTV5,3") == 0 && _streamConfig.height >= 2160) {
-        Log(LOG_W, @"4K streaming not supported on Apple TV HD");
-        _streamConfig.width = 1920;
-        _streamConfig.height = 1080;
-    }
-#endif
-    
-    _streamConfig.bitRate = [streamSettings.bitrate intValue];
-    _streamConfig.optimizeGameSettings = streamSettings.optimizeGames;
-    _streamConfig.playAudioOnPC = streamSettings.playAudioOnPC;
-    _streamConfig.useFramePacing = streamSettings.useFramePacing;
-    _streamConfig.swapABXYButtons = streamSettings.swapABXYButtons;
-    
-    // multiController must be set before calling getConnectedGamepadMask
-    _streamConfig.multiController = streamSettings.multiController;
-    _streamConfig.gamepadMask = [ControllerSupport getConnectedGamepadMask:_streamConfig];
-    
-    // Probe for supported channel configurations
-    int physicalOutputChannels = (int)[AVAudioSession sharedInstance].maximumOutputNumberOfChannels;
-    Log(LOG_I, @"Audio device supports %d channels", physicalOutputChannels);
-    
-    int numberOfChannels = MIN([streamSettings.audioConfig intValue], physicalOutputChannels);
-    Log(LOG_I, @"Selected number of audio channels %d", numberOfChannels);
-    if (numberOfChannels >= 8) {
-        _streamConfig.audioConfiguration = AUDIO_CONFIGURATION_71_SURROUND;
-    }
-    else if (numberOfChannels >= 6) {
-        _streamConfig.audioConfiguration = AUDIO_CONFIGURATION_51_SURROUND;
-    }
-    else {
-        _streamConfig.audioConfiguration = AUDIO_CONFIGURATION_STEREO;
-    }
-    
-    _streamConfig.serverCodecModeSupport = app.host.serverCodecModeSupport;
-    
-    switch (streamSettings.preferredCodec) {
-        case CODEC_PREF_AV1:
-#if defined(__IPHONE_16_0) || defined(__TVOS_16_0)
-            if (VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)) {
-                _streamConfig.supportedVideoFormats |= VIDEO_FORMAT_AV1_MAIN8;
-            }
-#endif
-            // Fall-through
-            
-        case CODEC_PREF_AUTO:
-        case CODEC_PREF_HEVC:
-            if (VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)) {
-                _streamConfig.supportedVideoFormats |= VIDEO_FORMAT_H265;
-            }
-            // Fall-through
-            
-        case CODEC_PREF_H264:
-            _streamConfig.supportedVideoFormats |= VIDEO_FORMAT_H264;
-            break;
-    }
-    
-    // HEVC is supported if the user wants it (or it's required by the chosen resolution) and the SoC supports it
-    if ((_streamConfig.width > 4096 || _streamConfig.height > 4096 || streamSettings.enableHdr) && VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)) {
-        _streamConfig.supportedVideoFormats |= VIDEO_FORMAT_H265;
-        
-        // HEVC Main10 is supported if the user wants it and the display supports it
-        if (streamSettings.enableHdr && (AVPlayer.availableHDRModes & AVPlayerHDRModeHDR10) != 0) {
-            _streamConfig.supportedVideoFormats |= VIDEO_FORMAT_H265_MAIN10;
-        }
-    }
-    
-#if defined(__IPHONE_16_0) || defined(__TVOS_16_0)
-    // Add the AV1 Main10 format if AV1 and HDR are both enabled and supported
-    if ((_streamConfig.supportedVideoFormats & VIDEO_FORMAT_MASK_AV1) && streamSettings.enableHdr &&
-        VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1) && (AVPlayer.availableHDRModes & AVPlayerHDRModeHDR10) != 0) {
-        _streamConfig.supportedVideoFormats |= VIDEO_FORMAT_AV1_MAIN10;
-    }
-#endif
+    _streamConfig = [StreamConfigurationBuilder configurationForApp:app screen:screen];
 }
 
 - (void)appLongClicked:(TemporaryApp *)app view:(UIView *)view {

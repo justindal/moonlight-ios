@@ -1,0 +1,532 @@
+import Observation
+import SwiftUI
+import UIKit
+import os
+
+/// A PC as the views see it: a snapshot of a TemporaryHost.
+struct HostItem: Identifiable, Hashable {
+    enum Status { case unknown, offline, online }
+
+    let id: String
+    let name: String
+    let status: Status
+    let isPaired: Bool
+    let runningAppID: String?
+    let localAddress: String?
+    let externalAddress: String?
+    let ipv6Address: String?
+    let activeAddress: String?
+    let mac: String?
+    let httpsPort: UInt16
+    let isNvidia: Bool
+    let codecSupport: Int32
+    let gameCount: Int
+
+    var canWake: Bool { mac != nil && mac != "00:00:00:00:00:00" }
+}
+
+/// A game on a PC.
+struct GameItem: Identifiable, Hashable {
+    let id: String
+    let appID: String
+    let hostID: String
+    let hostName: String
+    let name: String
+    let isHidden: Bool
+    let isRunning: Bool
+}
+
+/// The state of a pairing attempt, shown by the pairing sheet.
+struct PairingSession: Identifiable, Equatable {
+    enum Phase: Equatable {
+        case connecting
+        case waitingForPIN(String)
+        case paired
+        case failed(String)
+    }
+
+    let id = UUID()
+    let hostID: String
+    let hostName: String
+    var phase: Phase
+}
+
+/// PCs and their games. Wraps discovery, pairing, app lists and box art from the Objective-C core.
+@MainActor
+@Observable
+final class HostStore: NSObject {
+    private(set) var hosts: [HostItem] = []
+    private(set) var games: [GameItem] = []
+    private(set) var isDiscovering = false
+    var pairing: PairingSession?
+    /// A problem to show the user, such as a failed app list request.
+    var alert: AlertMessage?
+
+    /// Bumped for a game when its box art arrives.
+    private(set) var artRevision: [String: Int] = [:]
+    @ObservationIgnored private var recents: [String: Date] = [:]
+
+    @ObservationIgnored private var temporaryHosts: [String: TemporaryHost] = [:]
+    @ObservationIgnored private var discovery: DiscoveryManager!
+    @ObservationIgnored private var assets: AppAssetManager!
+    @ObservationIgnored private let operations = OperationQueue()
+    @ObservationIgnored private var clientCert: Data?
+    @ObservationIgnored private var fetchedAppLists: Set<String> = []
+    @ObservationIgnored private var isStreaming = false
+
+    private static let recentsKey = "recentGames"
+    private let log = Logger(subsystem: "com.moonlight-stream.Moonlight", category: "Hosts")
+
+    override init() {
+        super.init()
+
+        CryptoManager.generateKeyPairUsingSSL()
+        _ = IdManager.getUniqueId()
+        clientCert = CryptoManager.readCertFromFile()
+
+        if let saved = UserDefaults.standard.dictionary(forKey: Self.recentsKey) as? [String: Date] {
+            recents = saved
+        }
+
+        let saved = (DataManager().getHosts() as? [TemporaryHost]) ?? []
+        for host in saved {
+            host.activeAddress = host.activeAddress ?? host.localAddress ?? host.externalAddress ?? host.address ?? host.ipv6Address
+            temporaryHosts[host.uuid] = host
+        }
+
+        assets = AppAssetManager(callback: self)
+        discovery = DiscoveryManager(hosts: saved, andCallback: self)
+        publish()
+    }
+
+    // MARK: Lifecycle
+
+    func startDiscovery() {
+        guard !isStreaming else { return }
+        discovery.resetDiscoveryState()
+        discovery.startDiscovery()
+        isDiscovering = true
+        fetchedAppLists.removeAll()
+        for host in temporaryHosts.values {
+            refreshAppListIfNeeded(host)
+        }
+    }
+
+    func stopDiscovery() {
+        discovery.stopDiscovery()
+        assets.stopRetrieving()
+        isDiscovering = false
+    }
+
+    // MARK: Lookups
+
+    func host(_ id: String) -> HostItem? {
+        hosts.first { $0.id == id }
+    }
+
+    func games(on hostID: String) -> [GameItem] {
+        games.filter { $0.hostID == hostID }
+    }
+
+    func runningGame(on hostID: String) -> GameItem? {
+        games.first { $0.hostID == hostID && $0.isRunning }
+    }
+
+    var runningGames: [GameItem] {
+        games.filter(\.isRunning)
+    }
+
+    func lastPlayed(_ game: GameItem) -> Date? {
+        recents[game.id]
+    }
+
+    var recentGames: [GameItem] {
+        games
+            .filter { recents[$0.id] != nil && !$0.isHidden }
+            .sorted { recents[$0.id]! > recents[$1.id]! }
+    }
+
+    func boxArtURL(for game: GameItem) -> URL? {
+        guard let app = temporaryApp(game) else { return nil }
+        return URL(fileURLWithPath: AppAssetManager.boxArtPath(for: app))
+    }
+
+    private func temporaryApp(_ game: GameItem) -> TemporaryApp? {
+        let apps = temporaryHosts[game.hostID]?.appList as? Set<TemporaryApp>
+        return apps?.first { $0.id == game.appID }
+    }
+
+    // MARK: Publishing snapshots
+
+    private func publish() {
+        let sorted = temporaryHosts.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+
+        hosts = sorted.map { host in
+            let status: HostItem.Status = switch host.state {
+            case .online: .online
+            case .offline: .offline
+            default: .unknown
+            }
+            return HostItem(
+                id: host.uuid,
+                name: host.name,
+                status: status,
+                isPaired: host.pairState == .paired,
+                runningAppID: host.currentGame.flatMap { $0 == "0" ? nil : $0 },
+                localAddress: host.localAddress,
+                externalAddress: host.externalAddress,
+                ipv6Address: host.ipv6Address,
+                activeAddress: host.activeAddress,
+                mac: host.mac,
+                httpsPort: host.httpsPort,
+                isNvidia: host.isNvidiaServerSoftware,
+                codecSupport: host.serverCodecModeSupport,
+                gameCount: host.appList.count
+            )
+        }
+
+        games = sorted.flatMap { host -> [GameItem] in
+            let apps = (host.appList as? Set<TemporaryApp>) ?? []
+            let running = host.state == .online ? host.currentGame : nil
+            return apps.compactMap { app in
+                guard let appID = app.id else { return nil }
+                return GameItem(
+                    id: "\(host.uuid)/\(appID)",
+                    appID: appID,
+                    hostID: host.uuid,
+                    hostName: host.name,
+                    name: app.name ?? "",
+                    isHidden: app.hidden,
+                    isRunning: running == appID
+                )
+            }
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+
+        updateShortcuts()
+    }
+
+    private func updateShortcuts() {
+        UIApplication.shared.shortcutItems = temporaryHosts.values
+            .filter { $0.appList.count > 0 }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            .map { host in
+                UIApplicationShortcutItem(
+                    type: "PC",
+                    localizedTitle: host.name,
+                    localizedSubtitle: nil,
+                    icon: UIApplicationShortcutIcon(type: .play),
+                    userInfo: ["UUID": host.uuid as NSString]
+                )
+            }
+    }
+
+    // MARK: App lists and box art
+
+    private func refreshAppListIfNeeded(_ host: TemporaryHost) {
+        guard host.state == .online, host.pairState == .paired, !fetchedAppLists.contains(host.uuid) else { return }
+        fetchedAppLists.insert(host.uuid)
+        refreshAppList(host)
+    }
+
+    private func refreshAppList(_ host: TemporaryHost, reportErrors: Bool = false) {
+        let discovery = discovery!
+        Task.detached {
+            discovery.pauseDiscovery(for: host)
+            let response = ConnectionHelper.getAppList(for: host)
+            discovery.resumeDiscovery(for: host)
+
+            await MainActor.run {
+                guard let response, response.isStatusOk(), let list = response.getAppList() as? Set<TemporaryApp> else {
+                    self.fetchedAppLists.remove(host.uuid)
+                    if reportErrors {
+                        self.alert = AlertMessage(title: String(localized: "Connection Interrupted"), message: response?.statusMessage ?? "")
+                    }
+                    return
+                }
+                self.merge(list, into: host)
+                self.assets.retrieveAssets(from: host)
+                self.publish()
+            }
+        }
+    }
+
+    /// Merges a fresh app list into a host, keeping the local hidden flags.
+    private func merge(_ newList: Set<TemporaryApp>, into host: TemporaryHost) {
+        let database = DataManager()
+        var merged = (host.appList as? Set<TemporaryApp>) ?? []
+
+        for app in newList {
+            if let saved = merged.first(where: { $0.id == app.id }) {
+                saved.name = app.name
+                saved.hdrSupported = app.hdrSupported
+            } else {
+                app.host = host
+                merged.insert(app)
+            }
+        }
+
+        let newIDs = Set(newList.compactMap(\.id))
+        for app in merged where !newIDs.contains(app.id ?? "") {
+            merged.remove(app)
+            // Remove the record too, or appList would violate its constraint
+            database.remove(app)
+        }
+
+        host.appList = merged
+        database.updateApps(forExisting: host)
+    }
+
+    func setHidden(_ hidden: Bool, for game: GameItem) {
+        guard let host = temporaryHosts[game.hostID], let app = temporaryApp(game) else { return }
+        app.hidden = hidden
+        DataManager().updateApps(forExisting: host)
+        publish()
+    }
+
+    // MARK: Actions
+
+    func wake(_ hostID: String) {
+        guard let host = temporaryHosts[hostID] else { return }
+        Task.detached { WakeOnLanManager.wake(host) }
+    }
+
+    func remove(_ hostID: String) {
+        guard let host = temporaryHosts[hostID] else { return }
+        discovery.removeHost(fromDiscovery: host)
+        DataManager().remove(host)
+        temporaryHosts[hostID] = nil
+        publish()
+    }
+
+    /// Adds a PC by address. Returns an error message when it can't be reached.
+    func addHost(address: String) async -> String? {
+        let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let discovery = discovery!
+        let (host, error): (TemporaryHost?, String?) = await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                discovery.discoverHost(address) { host, error in
+                    continuation.resume(returning: (host, error))
+                }
+            }
+        }
+
+        if let host {
+            temporaryHosts[host.uuid] = host
+            publish()
+            return nil
+        }
+
+        var message = error ?? String(localized: "Could not connect to the PC.")
+        if await Task.detached(operation: { MoonlightNetworkTest.isBlockingHostPorts() }).value {
+            message += "\n\n" + String(localized: "This network is blocking Moonlight. Streaming may not work while you're connected to it.")
+        }
+        return message
+    }
+
+    /// Quits the running game. Returns false when the PC refused.
+    func quit(on hostID: String) async -> Bool {
+        guard let host = temporaryHosts[hostID] else { return false }
+        let discovery = discovery!
+        let succeeded = await Task.detached { () -> Bool in
+            let http = HttpManager(host: host)!
+            let quitResponse = HttpResponse()
+            discovery.pauseDiscovery(for: host)
+            defer { discovery.resumeDiscovery(for: host) }
+
+            http.executeRequestSynchronously(HttpRequest(for: quitResponse, with: http.newQuitAppRequest()))
+            guard quitResponse.statusCode == 200 else { return false }
+
+            // Newer GeForce Experience versions report success even when the game keeps running
+            let serverInfo = ServerInfoResponse()
+            http.executeRequestSynchronously(HttpRequest(for: serverInfo, with: http.newServerInfoRequest(false), fallbackError: 401, fallbackRequest: http.newHttpServerInfoRequest()))
+            guard serverInfo.isStatusOk(), !(serverInfo.getStringTag("state")?.hasSuffix("_SERVER_BUSY") ?? false) else { return false }
+            serverInfo.populateHost(host)
+            return true
+        }.value
+
+        if succeeded {
+            host.currentGame = "0"
+        }
+        publish()
+        return succeeded
+    }
+
+    func testNetwork() async -> AlertMessage {
+        let (result, ports) = await Task.detached { () -> (NetworkTestResult, String?) in
+            var ports: NSString?
+            let result = MoonlightNetworkTest.testAllPorts(withBlockedPorts: &ports)
+            return (result, ports as String?)
+        }.value
+
+        let message: String
+        switch result {
+        case .passed:
+            message = String(localized: "This network doesn't appear to block Moonlight. If you still can't connect, check your PC's firewall.")
+        case .inconclusive:
+            message = String(localized: "None of Moonlight's test servers could be reached. Check your internet connection or try again later.")
+        default:
+            message = String(localized: "This network seems to block Moonlight, so streaming may not work on it. Blocked ports:") + "\n" + (ports ?? "")
+        }
+        return AlertMessage(title: String(localized: "Network Test"), message: message)
+    }
+
+    // MARK: Pairing
+
+    func pair(_ hostID: String) {
+        guard let host = temporaryHosts[hostID], let clientCert else { return }
+        pairing = PairingSession(hostID: hostID, hostName: host.name, phase: .connecting)
+
+        let discovery = discovery!
+        let operations = operations
+        Task.detached {
+            // Wait briefly for the PC's status to be known
+            for _ in 0..<10 where host.state == .unknown {
+                try? await Task.sleep(for: .seconds(1))
+            }
+            guard host.state != .offline else {
+                await self.failPairing(String(localized: "The PC is offline. Wake it and try again."))
+                return
+            }
+
+            let http = HttpManager(host: host)!
+            let serverInfo = ServerInfoResponse()
+            discovery.pauseDiscovery(for: host)
+            http.executeRequestSynchronously(HttpRequest(for: serverInfo, with: http.newServerInfoRequest(false), fallbackError: 401, fallbackRequest: http.newHttpServerInfoRequest()))
+            discovery.resumeDiscovery(for: host)
+
+            guard serverInfo.isStatusOk() else {
+                await self.failPairing(serverInfo.statusMessage ?? String(localized: "Couldn't reach the PC."))
+                return
+            }
+            serverInfo.populateHost(host)
+
+            if host.pairState == .paired {
+                await self.finishPairing()
+            } else {
+                // Polling the PC while pairing confuses it
+                discovery.stopDiscoveryBlocking()
+                operations.addOperation(PairManager(manager: http, clientCert: clientCert, callback: self))
+            }
+        }
+    }
+
+    func cancelPairing() {
+        pairing = nil
+        discovery.startDiscovery()
+    }
+
+    private func failPairing(_ message: String) {
+        guard pairing != nil else { return }
+        pairing?.phase = .failed(message)
+        discovery.startDiscovery()
+    }
+
+    private func finishPairing() {
+        guard let hostID = pairing?.hostID, let host = temporaryHosts[hostID] else { return }
+        host.pairState = .paired
+        pairing?.phase = .paired
+        fetchedAppLists.insert(host.uuid)
+        refreshAppList(host, reportErrors: true)
+        publish()
+    }
+
+    // MARK: Streaming
+
+    func play(_ game: GameItem) {
+        guard let app = temporaryApp(game) else { return }
+
+        recents[game.id] = .now
+        UserDefaults.standard.set(recents, forKey: Self.recentsKey)
+
+        guard let presenter = Self.topViewController() else { return }
+        let config = StreamConfigurationBuilder.configuration(for: app, screen: presenter.view.window?.windowScene?.screen)
+
+        isStreaming = true
+        stopDiscovery()
+
+        let stream = StreamConfigurationBuilder.streamViewController(with: config) { [weak self] in
+            guard let self else { return }
+            self.isStreaming = false
+            self.startDiscovery()
+        }
+        let container = MainNavigationController(rootViewController: stream)
+        container.isNavigationBarHidden = true
+        container.modalPresentationStyle = .fullScreen
+        presenter.present(container, animated: true)
+        publish()
+    }
+
+    private static func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        var top = scene?.keyWindow?.rootViewController
+        while let presented = top?.presentedViewController {
+            top = presented
+        }
+        return top
+    }
+}
+
+struct AlertMessage: Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
+}
+
+// MARK: - Callbacks from the Objective-C core
+
+extension HostStore: DiscoveryCallback {
+    nonisolated func updateAllHosts(_ hosts: [Any]!) {
+        let updated = (hosts as? [TemporaryHost]) ?? []
+        DispatchQueue.main.async {
+            for host in updated {
+                self.temporaryHosts[host.uuid] = host
+                self.refreshAppListIfNeeded(host)
+            }
+            self.publish()
+        }
+    }
+}
+
+extension HostStore: AppAssetCallback {
+    nonisolated func receivedAsset(for app: TemporaryApp!) {
+        guard let hostID = app.host?.uuid, let appID = app.id else { return }
+        let id = "\(hostID)/\(appID)"
+        DispatchQueue.main.async {
+            self.artRevision[id, default: 0] += 1
+        }
+    }
+}
+
+extension HostStore: PairCallback {
+    nonisolated func startPairing(_ PIN: String!) {
+        // Synchronous, so the PIN is showing before any failure can arrive
+        DispatchQueue.main.sync {
+            self.pairing?.phase = .waitingForPIN(PIN)
+        }
+    }
+
+    nonisolated func pairSuccessful(_ serverCert: Data!) {
+        DispatchQueue.main.async {
+            guard let hostID = self.pairing?.hostID, let host = self.temporaryHosts[hostID] else { return }
+            host.serverCert = serverCert
+            DataManager().update(host)
+            self.discovery.startDiscovery()
+            self.finishPairing()
+        }
+    }
+
+    nonisolated func pairFailed(_ message: String!) {
+        DispatchQueue.main.async {
+            self.failPairing(message)
+        }
+    }
+
+    nonisolated func alreadyPaired() {
+        DispatchQueue.main.async {
+            self.discovery.startDiscovery()
+            self.finishPairing()
+        }
+    }
+}

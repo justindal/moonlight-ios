@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4CEC9BBD9A25A3CA9 /* HostStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4569B8FA2CA375036 /* HostStore.swift */; };
+		A1B2C3D480CABB3136BFCF2A /* MoonlightNetworkTest.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4CEBC3DB86B14839C /* MoonlightNetworkTest.m */; };
+		A1B2C3D4001AD10D27B114AD /* StreamConfigurationBuilder.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D45253D809FBE2F156 /* StreamConfigurationBuilder.m */; };
+		A1B2C3D4E0A4FDD83590B08D /* StreamConfigurationBuilder.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D45253D809FBE2F156 /* StreamConfigurationBuilder.m */; };
 		A1B2C3D4000000000000020B /* MainNavigationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000000000000020A /* MainNavigationController.swift */; };
 		A1B2C3D40000000000000201 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000200 /* Theme.swift */; };
 		A1B2C3D40000000000000203 /* StreamOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000202 /* StreamOptions.swift */; };
@@ -205,6 +209,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D4569B8FA2CA375036 /* HostStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostStore.swift; sourceTree = "<group>"; };
+		A1B2C3D4CEBC3DB86B14839C /* MoonlightNetworkTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MoonlightNetworkTest.m; sourceTree = "<group>"; };
+		A1B2C3D49F116824F256E285 /* MoonlightNetworkTest.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MoonlightNetworkTest.h; sourceTree = "<group>"; };
+		A1B2C3D45253D809FBE2F156 /* StreamConfigurationBuilder.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = StreamConfigurationBuilder.m; sourceTree = "<group>"; };
+		A1B2C3D40078D66A2FDC7FB2 /* StreamConfigurationBuilder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StreamConfigurationBuilder.h; sourceTree = "<group>"; };
 		A1B2C3D4000000000000020A /* MainNavigationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainNavigationController.swift; sourceTree = "<group>"; };
 		A1B2C3D40000000000000200 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		A1B2C3D40000000000000202 /* StreamOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamOptions.swift; sourceTree = "<group>"; };
@@ -413,6 +422,7 @@
 		A1B2C3D40000000000000100 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D4569B8FA2CA375036 /* HostStore.swift */,
 				A1B2C3D4000000000000020A /* MainNavigationController.swift */,
 				A1B2C3D40000000000000200 /* Theme.swift */,
 				A1B2C3D40000000000000202 /* StreamOptions.swift */,
@@ -586,6 +596,8 @@
 		FB89460E19F646E200339C8A /* Network */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D4CEBC3DB86B14839C /* MoonlightNetworkTest.m */,
+				A1B2C3D49F116824F256E285 /* MoonlightNetworkTest.h */,
 				FB9AFD2F1A7C979700872C98 /* Http */,
 				FB9AFD341A7D877B00872C98 /* Discovery */,
 				FB9AFD331A7D876F00872C98 /* AppList */,
@@ -602,6 +614,8 @@
 		FB89461519F646E200339C8A /* Stream */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D45253D809FBE2F156 /* StreamConfigurationBuilder.m */,
+				A1B2C3D40078D66A2FDC7FB2 /* StreamConfigurationBuilder.h */,
 				FB89461619F646E200339C8A /* Connection.h */,
 				FB89461719F646E200339C8A /* Connection.m */,
 				FB89461819F646E200339C8A /* StreamConfiguration.h */,
@@ -918,6 +932,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4001AD10D27B114AD /* StreamConfigurationBuilder.m in Sources */,
 				9827E7A42514366900F25707 /* HapticContext.m in Sources */,
 				9897B6A62212732C00966419 /* Controller.m in Sources */,
 				9865DC3E21332D660005B9B9 /* MainFrameViewController.m in Sources */,
@@ -972,6 +987,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4CEC9BBD9A25A3CA9 /* HostStore.swift in Sources */,
+				A1B2C3D480CABB3136BFCF2A /* MoonlightNetworkTest.m in Sources */,
+				A1B2C3D4E0A4FDD83590B08D /* StreamConfigurationBuilder.m in Sources */,
 				A1B2C3D4000000000000020B /* MainNavigationController.swift in Sources */,
 				A1B2C3D40000000000000201 /* Theme.swift in Sources */,
 				A1B2C3D40000000000000203 /* StreamOptions.swift in Sources */,

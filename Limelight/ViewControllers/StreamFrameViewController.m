@@ -83,7 +83,13 @@
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    
+
+#if !TARGET_OS_TV
+    // Created in code on iOS, so set what the storyboard used to
+    self.view.multipleTouchEnabled = YES;
+    self.view.backgroundColor = [UIColor blackColor];
+#endif
+
     [self.navigationController setNavigationBarHidden:YES animated:YES];
     
     [UIApplication sharedApplication].idleTimerDisabled = YES;
@@ -345,7 +351,19 @@
     [_statsUpdateTimer invalidate];
     _statsUpdateTimer = nil;
     
-    [self.navigationController popToRootViewControllerAnimated:YES];
+    void (^dismissalHandler)(void) = self.dismissalHandler;
+    self.dismissalHandler = nil;
+    
+    if (self.navigationController.viewControllers.firstObject == self && self.navigationController.presentingViewController != nil) {
+        // Presented on its own over the SwiftUI interface
+        [self.navigationController.presentingViewController dismissViewControllerAnimated:YES completion:dismissalHandler];
+    }
+    else {
+        [self.navigationController popToRootViewControllerAnimated:YES];
+        if (dismissalHandler != nil) {
+            dismissalHandler();
+        }
+    }
 }
 
 // This will fire if the user opens control center or gets a low battery message
