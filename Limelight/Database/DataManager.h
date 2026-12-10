@@ -37,6 +37,11 @@
 - (void) removeApp:(TemporaryApp*)app;
 
 - (TemporarySettings*) getSettings;
+- (TemporarySettings*) getSettingsForHost:(TemporaryHost*)host;
+
+// Creates the first stream profile from the legacy settings if there is none,
+// and makes sure a default profile is set.
+- (void) ensureStreamProfiles;
 
 - (void) updateUniqueId:(NSString*)uniqueId;
 - (NSString*) getUniqueId;

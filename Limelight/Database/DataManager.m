@@ -88,6 +88,18 @@
         settingsToSave.absoluteTouchMode = absoluteTouchMode;
         settingsToSave.statsOverlay = statsOverlay;
         
+        StreamProfile* profile = [self retrieveDefaultProfile:settingsToSave];
+        profile.framerate = (int32_t)framerate;
+        profile.bitrate = (int32_t)bitrate;
+        profile.height = (int32_t)height;
+        profile.width = (int32_t)width;
+        profile.audioConfig = (int32_t)audioConfig;
+        profile.optimizeGames = optimizeGames;
+        profile.playAudioOnPC = audioOnPC;
+        profile.preferredCodec = preferredCodec;
+        profile.useFramePacing = useFramePacing;
+        profile.enableHdr = enableHdr;
+        
         [self saveData];
     }];
 }
@@ -138,13 +150,69 @@
 }
 
 - (TemporarySettings*) getSettings {
+    return [self getSettingsForHost:nil];
+}
+
+- (TemporarySettings*) getSettingsForHost:(TemporaryHost*)host {
     __block TemporarySettings *tempSettings;
     
     [_managedObjectContext performBlockAndWait:^{
-        tempSettings = [[TemporarySettings alloc] initFromSettings:[self retrieveSettings]];
+        Settings* settings = [self retrieveSettings];
+        StreamProfile* profile = [self retrieveDefaultProfile:settings];
+        if (host != nil) {
+            Host* managedHost = [self getHostForTemporaryHost:host withHostRecords:[self fetchRecords:@"Host"]];
+            if (managedHost.streamProfile != nil) {
+                profile = managedHost.streamProfile;
+            }
+        }
+        tempSettings = [[TemporarySettings alloc] initFromSettings:settings profile:profile];
     }];
     
     return tempSettings;
+}
+
+- (void) ensureStreamProfiles {
+    [_managedObjectContext performBlockAndWait:^{
+        [self retrieveDefaultProfile:[self retrieveSettings]];
+    }];
+}
+
+// Only call from within performBlockAndWait!!!
+- (StreamProfile*) retrieveDefaultProfile:(Settings*)settings {
+    if (settings.defaultProfile != nil) {
+        return settings.defaultProfile;
+    }
+    
+    NSFetchRequest* fetchRequest = [[NSFetchRequest alloc] initWithEntityName:@"StreamProfile"];
+    fetchRequest.sortDescriptors = @[[NSSortDescriptor sortDescriptorWithKey:@"sortOrder" ascending:YES]];
+    StreamProfile* profile = [[_managedObjectContext executeFetchRequest:fetchRequest error:nil] firstObject];
+    
+    if (profile == nil) {
+        // Carry the settings from before stream profiles over into the first profile
+        NSEntityDescription* entity = [NSEntityDescription entityForName:@"StreamProfile" inManagedObjectContext:_managedObjectContext];
+        profile = [[StreamProfile alloc] initWithEntity:entity insertIntoManagedObjectContext:_managedObjectContext];
+        profile.uuid = [[NSUUID UUID] UUIDString];
+        profile.name = @"Default";
+        profile.bitrate = [settings.bitrate intValue];
+        profile.framerate = [settings.framerate intValue];
+        profile.width = [settings.width intValue];
+        profile.height = [settings.height intValue];
+        profile.audioConfig = [settings.audioConfig intValue];
+        profile.preferredCodec = settings.preferredCodec;
+        profile.useFramePacing = settings.useFramePacing;
+        profile.playAudioOnPC = settings.playAudioOnPC;
+        profile.enableHdr = settings.enableHdr;
+        profile.optimizeGames = settings.optimizeGames;
+    }
+    
+    settings.defaultProfile = profile;
+    
+    // Settings can't be saved until the unique ID has been assigned
+    if (settings.uniqueId != nil) {
+        [self saveData];
+    }
+    
+    return profile;
 }
 
 - (Settings*) retrieveSettings {

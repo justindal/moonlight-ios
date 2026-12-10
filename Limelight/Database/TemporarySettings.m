@@ -11,7 +11,7 @@
 
 @implementation TemporarySettings
 
-- (id) initFromSettings:(Settings*)settings {
+- (id) initFromSettings:(Settings*)settings profile:(StreamProfile*)profile {
     self = [self init];
     
     self.parent = settings;
@@ -69,16 +69,16 @@
     }
     self.onscreenControls = [NSNumber numberWithInteger:OnScreenControlsLevelOff];
 #else
-    self.bitrate = settings.bitrate;
-    self.framerate = settings.framerate;
-    self.height = settings.height;
-    self.width = settings.width;
-    self.audioConfig = settings.audioConfig;
-    self.preferredCodec = settings.preferredCodec;
-    self.useFramePacing = settings.useFramePacing;
-    self.playAudioOnPC = settings.playAudioOnPC;
-    self.enableHdr = settings.enableHdr;
-    self.optimizeGames = settings.optimizeGames;
+    self.bitrate = [NSNumber numberWithInt:profile.bitrate];
+    self.framerate = [NSNumber numberWithInt:profile.framerate];
+    self.height = [NSNumber numberWithInt:profile.height];
+    self.width = [NSNumber numberWithInt:profile.width];
+    self.audioConfig = [NSNumber numberWithInt:profile.audioConfig];
+    self.preferredCodec = (typeof(self.preferredCodec))profile.preferredCodec;
+    self.useFramePacing = profile.useFramePacing;
+    self.playAudioOnPC = profile.playAudioOnPC;
+    self.enableHdr = profile.enableHdr;
+    self.optimizeGames = profile.optimizeGames;
     self.multiController = settings.multiController;
     self.swapABXYButtons = settings.swapABXYButtons;
     self.onscreenControls = settings.onscreenControls;

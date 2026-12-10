@@ -614,7 +614,7 @@ static NSMutableSet* hostList;
     _streamConfig.serverCert = app.host.serverCert;
     
     DataManager* dataMan = [[DataManager alloc] init];
-    TemporarySettings* streamSettings = [dataMan getSettings];
+    TemporarySettings* streamSettings = [dataMan getSettingsForHost:app.host];
     
     _streamConfig.frameRate = [streamSettings.framerate intValue];
     // Don't stream more FPS than the display can show

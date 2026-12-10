@@ -7,6 +7,7 @@
 //
 
 #import "Settings+CoreDataClass.h"
+#import "StreamProfile+CoreDataClass.h"
 
 @interface TemporarySettings : NSObject
 
@@ -35,6 +36,6 @@
 @property (nonatomic) BOOL absoluteTouchMode;
 @property (nonatomic) BOOL statsOverlay;
 
-- (id) initFromSettings:(Settings*)settings;
+- (id) initFromSettings:(Settings*)settings profile:(StreamProfile*)profile;
 
 @end
