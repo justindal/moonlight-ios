@@ -912,6 +912,26 @@ static NSMutableSet* hostList;
     }
 }
 
+// The window can be resized at any time on iPad, so keep the PC list
+// sized to the view instead of the size it had at launch.
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    
+    CGRect navBarFrame = self.navigationController.navigationBar.frame;
+    CGRect frame = CGRectMake(0, CGRectGetMaxY(navBarFrame), self.view.bounds.size.width, self.view.bounds.size.height / 2);
+    if (CGRectEqualToRect(frame, hostScrollView.frame)) {
+        return;
+    }
+    
+    hostScrollView.frame = frame;
+    for (UIView* view in hostScrollView.subviews) {
+        if ([view isKindOfClass:[UIComputerView class]]) {
+            view.center = CGPointMake(view.center.x, frame.size.height / 2);
+        }
+    }
+    hostScrollView.contentSize = CGSizeMake(hostScrollView.contentSize.width, frame.size.height);
+}
+
 // Adjust the subviews for the safe area on the iPhone X.
 - (void)viewSafeAreaInsetsDidChange {
     [super viewSafeAreaInsetsDidChange];
