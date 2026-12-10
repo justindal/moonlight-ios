@@ -27,6 +27,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #import "SWRevealViewController.h"
+#import "SceneDelegate.h"
 
 
 #pragma mark - StatusBar Helper Function
@@ -36,9 +37,12 @@
 static CGFloat statusBarAdjustment( UIView* view )
 {
     CGFloat adjustment = 0.0f;
-    UIApplication *app = [UIApplication sharedApplication];
-    CGRect viewFrame = [view convertRect:view.bounds toView:[app keyWindow]];
-    CGRect statusBarFrame = [app statusBarFrame];
+    UIWindow *window = view.window;
+    if ( window == nil )
+        return adjustment;
+
+    CGRect viewFrame = [view convertRect:view.bounds toView:window];
+    CGRect statusBarFrame = window.windowScene.statusBarManager.statusBarFrame;
     
     if ( CGRectIntersectsRect(viewFrame, statusBarFrame) )
         adjustment = fminf(statusBarFrame.size.width, statusBarFrame.size.height);

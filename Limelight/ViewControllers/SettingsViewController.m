@@ -7,6 +7,7 @@
 //
 
 #import "SettingsViewController.h"
+#import "SceneDelegate.h"
 #import "TemporarySettings.h"
 #import "DataManager.h"
 
@@ -141,7 +142,7 @@ BOOL isCustomResolution(CGSize res) {
     _bitrate = bitrateTable[[self getSliderValueForBitrate:[currentSettings.bitrate intValue]]];
 
     // Get the size of the screen with and without safe area insets
-    UIWindow *window = UIApplication.sharedApplication.windows.firstObject;
+    UIWindow *window = self.view.window ?: [SceneDelegate activeWindow];
     CGFloat screenScale = window.screen.scale;
     CGFloat safeAreaWidth = (window.frame.size.width - window.safeAreaInsets.left - window.safeAreaInsets.right) * screenScale;
     CGFloat fullScreenWidth = window.frame.size.width * screenScale;
