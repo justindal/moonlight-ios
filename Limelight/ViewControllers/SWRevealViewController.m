@@ -1397,6 +1397,9 @@ const int FrontViewPositionNone = 0xff;
     if (@available(iOS 14.0, *)) {
         [self setNeedsUpdateOfPrefersPointerLocked];
     }
+    if (@available(iOS 26.0, *)) {
+        [self setNeedsUpdateOfPrefersInterfaceOrientationLocked];
+    }
 }
 
 - (UIViewController*)childViewControllerForHomeIndicatorAutoHidden
@@ -1410,6 +1413,11 @@ const int FrontViewPositionNone = 0xff;
 }
 
 - (UIViewController*)childViewControllerForPointerLock
+{
+    return _primaryViewController;
+}
+
+- (UIViewController*)childViewControllerForInterfaceOrientationLock
 {
     return _primaryViewController;
 }

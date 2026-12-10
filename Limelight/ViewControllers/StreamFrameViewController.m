@@ -732,6 +732,11 @@
     return YES;
 }
 
+- (BOOL)prefersInterfaceOrientationLocked {
+    // Don't let the stream rotate when the device is tilted mid-game
+    return YES;
+}
+
 - (BOOL)prefersPointerLocked {
     // Pointer lock breaks the UIKit mouse APIs, which is a problem because
     // GCMouse is horribly broken on iOS 14.0 for certain mice. Only lock
