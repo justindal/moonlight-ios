@@ -1,0 +1,35 @@
+import SwiftUI
+
+extension Color {
+    /// Moonlight's warm gold accent, with light, dark and high-contrast variants in the asset catalog.
+    static let moonlightAccent = Color("MoonlightAccent")
+}
+
+/// A settings row label with its symbol on a small neutral tile.
+struct SettingsLabel: View {
+    let title: Text
+    let systemImage: String
+
+    init(_ title: LocalizedStringKey, systemImage: String) {
+        self.title = Text(title)
+        self.systemImage = systemImage
+    }
+
+    init(verbatim title: String, systemImage: String) {
+        self.title = Text(verbatim: title)
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        Label {
+            title
+        } icon: {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(Color(white: 0.23), in: .rect(cornerRadius: 7, style: .continuous))
+                .accessibilityHidden(true)
+        }
+    }
+}

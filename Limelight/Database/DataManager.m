@@ -52,58 +52,6 @@
     return uid;
 }
 
-- (void) saveSettingsWithBitrate:(NSInteger)bitrate
-                       framerate:(NSInteger)framerate
-                          height:(NSInteger)height
-                           width:(NSInteger)width
-                     audioConfig:(NSInteger)audioConfig
-                onscreenControls:(NSInteger)onscreenControls
-                   optimizeGames:(BOOL)optimizeGames
-                 multiController:(BOOL)multiController
-                 swapABXYButtons:(BOOL)swapABXYButtons
-                       audioOnPC:(BOOL)audioOnPC
-                  preferredCodec:(uint32_t)preferredCodec
-                  useFramePacing:(BOOL)useFramePacing
-                       enableHdr:(BOOL)enableHdr
-                  btMouseSupport:(BOOL)btMouseSupport
-               absoluteTouchMode:(BOOL)absoluteTouchMode
-                    statsOverlay:(BOOL)statsOverlay {
-    
-    [_managedObjectContext performBlockAndWait:^{
-        Settings* settingsToSave = [self retrieveSettings];
-        settingsToSave.framerate = [NSNumber numberWithInteger:framerate];
-        settingsToSave.bitrate = [NSNumber numberWithInteger:bitrate];
-        settingsToSave.height = [NSNumber numberWithInteger:height];
-        settingsToSave.width = [NSNumber numberWithInteger:width];
-        settingsToSave.audioConfig = [NSNumber numberWithInteger:audioConfig];
-        settingsToSave.onscreenControls = [NSNumber numberWithInteger:onscreenControls];
-        settingsToSave.optimizeGames = optimizeGames;
-        settingsToSave.multiController = multiController;
-        settingsToSave.swapABXYButtons = swapABXYButtons;
-        settingsToSave.playAudioOnPC = audioOnPC;
-        settingsToSave.preferredCodec = preferredCodec;
-        settingsToSave.useFramePacing = useFramePacing;
-        settingsToSave.enableHdr = enableHdr;
-        settingsToSave.btMouseSupport = btMouseSupport;
-        settingsToSave.absoluteTouchMode = absoluteTouchMode;
-        settingsToSave.statsOverlay = statsOverlay;
-        
-        StreamProfile* profile = [self retrieveDefaultProfile:settingsToSave];
-        profile.framerate = (int32_t)framerate;
-        profile.bitrate = (int32_t)bitrate;
-        profile.height = (int32_t)height;
-        profile.width = (int32_t)width;
-        profile.audioConfig = (int32_t)audioConfig;
-        profile.optimizeGames = optimizeGames;
-        profile.playAudioOnPC = audioOnPC;
-        profile.preferredCodec = preferredCodec;
-        profile.useFramePacing = useFramePacing;
-        profile.enableHdr = enableHdr;
-        
-        [self saveData];
-    }];
-}
-
 - (void) updateHost:(TemporaryHost *)host {
     [_managedObjectContext performBlockAndWait:^{
         // Add a new persistent managed object if one doesn't exist
@@ -192,7 +140,7 @@
         NSEntityDescription* entity = [NSEntityDescription entityForName:@"StreamProfile" inManagedObjectContext:_managedObjectContext];
         profile = [[StreamProfile alloc] initWithEntity:entity insertIntoManagedObjectContext:_managedObjectContext];
         profile.uuid = [[NSUUID UUID] UUIDString];
-        profile.name = @"Default";
+        profile.name = @"Standard";
         profile.bitrate = [settings.bitrate intValue];
         profile.framerate = [settings.framerate intValue];
         profile.width = [settings.width intValue];

@@ -14,6 +14,10 @@
 #import "ControllerSupport.h"
 #import "DataManager.h"
 
+#if !TARGET_OS_TV
+#import "Moonlight-Swift.h"
+#endif
+
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -59,7 +63,7 @@
     [super viewDidAppear:animated];
     
 #if !TARGET_OS_TV
-    [[self revealViewController] setPrimaryViewController:self];
+    [(MainNavigationController*)self.navigationController topViewControllerPreferencesDidChange];
 #endif
 }
 

@@ -29,7 +29,7 @@
 #import "ConnectionHelper.h"
 
 #if !TARGET_OS_TV
-#import "SettingsViewController.h"
+#import "Moonlight-Swift.h"
 #else
 #import <sys/utsname.h>
 #endif
@@ -50,7 +50,6 @@
     UIAlertController* _pairAlert;
     LoadingFrameViewController* _loadingFrame;
     UIScrollView* hostScrollView;
-    FrontViewPosition currentPosition;
     NSArray* _sortedAppList;
     NSCache* _boxArtCache;
     bool _background;
@@ -710,15 +709,6 @@ static NSMutableSet* hostList;
     
     [_appManager stopRetrieving];
     
-#if !TARGET_OS_TV
-    if (currentPosition != FrontViewPositionLeft) {
-        // This must not be animated because we need the position
-        // to change (and notify our callback to save settings data)
-        // before we call prepareToStreamApp.
-        [[self revealViewController] revealToggleAnimated:NO];
-    }
-#endif
-
     TemporaryApp* currentApp = [self findRunningApp:app.host];
     
     NSString* message;
@@ -846,15 +836,6 @@ static NSMutableSet* hostList;
     
     [_appManager stopRetrieving];
     
-#if !TARGET_OS_TV
-    if (currentPosition != FrontViewPositionLeft) {
-        // This must not be animated because we need the position
-        // to change (and notify our callback to save settings data)
-        // before we call prepareToStreamApp.
-        [[self revealViewController] revealToggleAnimated:NO];
-    }
-#endif
-    
     if ([self findRunningApp:app.host]) {
         // If there's a running app, display a menu
         [self appLongClicked:app view:view];
@@ -873,20 +854,15 @@ static NSMutableSet* hostList;
     return nil;
 }
 
-#if !TARGET_OS_TV
-- (void)revealController:(SWRevealViewController *)revealController didMoveToPosition:(FrontViewPosition)position {
-    // If we moved back to the center position, we should save the settings
-    if (position == FrontViewPositionLeft) {
-        [(SettingsViewController*)[revealController rearViewController] saveSettings];
-    }
-    
-    currentPosition = position;
-}
-#endif
-
 #if TARGET_OS_TV
 - (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     [self appClicked:_sortedAppList[indexPath.row] view:nil];
+}
+#endif
+
+#if !TARGET_OS_TV
+- (void) showSettings {
+    [self presentViewController:[SettingsViewFactory makeSettingsViewController] animated:YES completion:nil];
 }
 #endif
 
@@ -947,24 +923,16 @@ static NSMutableSet* hostList;
     [super viewDidLoad];
         
 #if !TARGET_OS_TV
-    // Set the side bar button action. When it's tapped, it'll show the sidebar.
-    [_settingsButton setTarget:self.revealViewController];
-    [_settingsButton setAction:@selector(revealToggle:)];
+    [_settingsButton setTitle:nil];
+    [_settingsButton setImage:[UIImage systemImageNamed:@"gearshape"]];
+    [_settingsButton setAccessibilityLabel:@"Settings"];
+    [_settingsButton setTarget:self];
+    [_settingsButton setAction:@selector(showSettings)];
     
     // Set the host name button action. When it's tapped, it'll show the host selection view.
     [_upButton setTarget:self];
     [_upButton setAction:@selector(showHostSelectionView)];
     [self disableUpButton];
-    
-    // Set the gesture
-    [self.view addGestureRecognizer:self.revealViewController.panGestureRecognizer];
-    
-    // Get callbacks associated with the viewController
-    [self.revealViewController setDelegate:self];
-    
-    // Disable bounce-back on reveal VC otherwise the settings will snap closed
-    // if the user drags all the way off the screen opposite the settings pane.
-    self.revealViewController.bounceBackOnOverdraw = NO;
 #else
     // The settings button will direct the user into the Settings app on tvOS
     [_settingsButton setTarget:self];
@@ -982,9 +950,6 @@ static NSMutableSet* hostList;
 #endif
     
     _loadingFrame = [self.storyboard instantiateViewControllerWithIdentifier:@"loadingFrame"];
-    
-    // Set the current position to the center
-    currentPosition = FrontViewPositionLeft;
     
     // Set up crypto
     [CryptoManager generateKeyPairUsingSSL];
@@ -1120,7 +1085,7 @@ static NSMutableSet* hostList;
     [super viewDidAppear:animated];
     
 #if !TARGET_OS_TV
-    [[self revealViewController] setPrimaryViewController:self];
+    [(MainNavigationController*)self.navigationController topViewControllerPreferencesDidChange];
 #endif
     
     [self.navigationController setNavigationBarHidden:NO animated:YES];

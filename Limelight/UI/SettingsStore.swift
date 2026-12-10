@@ -1,0 +1,201 @@
+import CoreData
+import Observation
+import os
+import SwiftUI
+
+enum StartScreen: Int, CaseIterable, Identifiable {
+    case games = 0, computers = 1
+
+    static let storageKey = "startScreen"
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .games: String(localized: "Games")
+        case .computers: String(localized: "Computers")
+        }
+    }
+}
+
+/// App settings and stream profiles, read and written through Core Data on the main queue.
+@MainActor
+@Observable
+final class SettingsStore {
+    private let context: NSManagedObjectContext
+    private let settings: Settings
+
+    private(set) var profiles: [StreamProfile] = []
+    private(set) var hosts: [Host] = []
+
+    /// Bumped on every change so views reading managed object values through the store refresh.
+    private var revision = 0
+
+    init() {
+        DataManager().ensureStreamProfiles()
+
+        let appDelegate = UIApplication.shared.delegate as! AppDelegate
+        context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+        context.parent = appDelegate.managedObjectContext
+
+        let existing = (try? context.fetch(NSFetchRequest<Settings>(entityName: "Settings")))?.first
+        settings = existing ?? Settings(context: context)
+        reload()
+    }
+
+    private func reload() {
+        let profileRequest = NSFetchRequest<StreamProfile>(entityName: "StreamProfile")
+        profileRequest.sortDescriptors = [NSSortDescriptor(key: "sortOrder", ascending: true)]
+        profiles = (try? context.fetch(profileRequest)) ?? []
+
+        let hostRequest = NSFetchRequest<Host>(entityName: "Host")
+        hostRequest.sortDescriptors = [NSSortDescriptor(key: "name", ascending: true, selector: #selector(NSString.localizedStandardCompare(_:)))]
+        hosts = (try? context.fetch(hostRequest)) ?? []
+
+        revision += 1
+    }
+
+    func save() {
+        guard context.hasChanges else { return }
+        do {
+            try context.save()
+            (UIApplication.shared.delegate as? AppDelegate)?.saveContext()
+        } catch {
+            Logger(subsystem: "com.moonlight-stream.Moonlight", category: "Settings").error("Unable to save settings: \(error)")
+        }
+    }
+
+    private func update(_ change: () -> Void) {
+        change()
+        revision += 1
+        save()
+    }
+
+    // MARK: Input and display
+
+    var absoluteTouchMode: Bool {
+        get { _ = revision; return settings.absoluteTouchMode }
+        set { update { settings.absoluteTouchMode = newValue } }
+    }
+
+    var onScreenControls: OnScreenControlsMode {
+        get { _ = revision; return OnScreenControlsMode(rawValue: settings.onscreenControls?.intValue ?? 1) ?? .automatic }
+        set { update { settings.onscreenControls = NSNumber(value: newValue.rawValue) } }
+    }
+
+    var multiController: Bool {
+        get { _ = revision; return settings.multiController }
+        set { update { settings.multiController = newValue } }
+    }
+
+    var swapABXYButtons: Bool {
+        get { _ = revision; return settings.swapABXYButtons }
+        set { update { settings.swapABXYButtons = newValue } }
+    }
+
+    var btMouseSupport: Bool {
+        get { _ = revision; return settings.btMouseSupport }
+        set { update { settings.btMouseSupport = newValue } }
+    }
+
+    var statsOverlay: Bool {
+        get { _ = revision; return settings.statsOverlay }
+        set { update { settings.statsOverlay = newValue } }
+    }
+
+    // MARK: Profiles
+
+    var defaultProfile: StreamProfile? {
+        _ = revision
+        return settings.defaultProfile ?? profiles.first
+    }
+
+    func isDefault(_ profile: StreamProfile) -> Bool {
+        defaultProfile == profile
+    }
+
+    func makeDefault(_ profile: StreamProfile) {
+        update { settings.defaultProfile = profile }
+    }
+
+    /// The profile a PC streams with: its own, or the default.
+    func effectiveProfile(for host: Host) -> StreamProfile? {
+        _ = revision
+        return host.streamProfile ?? defaultProfile
+    }
+
+    func hosts(using profile: StreamProfile) -> [Host] {
+        hosts.filter { effectiveProfile(for: $0) == profile }
+    }
+
+    /// Makes a PC stream with this profile, or with the default profile again when it already did.
+    func toggle(_ host: Host, for profile: StreamProfile) {
+        update {
+            if host.streamProfile == profile {
+                host.streamProfile = nil
+            } else if host.streamProfile == nil && isDefault(profile) {
+                // Already uses this profile as the default
+                return
+            } else {
+                host.streamProfile = profile
+            }
+        }
+    }
+
+    /// Adds a profile that starts as a copy of the default one.
+    func addProfile() -> StreamProfile {
+        let profile = StreamProfile(context: context)
+        profile.uuid = UUID().uuidString
+        profile.name = uniqueName(String(localized: "New Profile"))
+        profile.sortOrder = (profiles.map(\.sortOrder).max() ?? 0) + 1
+
+        if let source = defaultProfile {
+            profile.width = source.width
+            profile.height = source.height
+            profile.framerate = source.framerate
+            profile.bitrate = source.bitrate
+            profile.preferredCodec = source.preferredCodec
+            profile.enableHdr = source.enableHdr
+            profile.audioConfig = source.audioConfig
+            profile.playAudioOnPC = source.playAudioOnPC
+            profile.optimizeGames = source.optimizeGames
+            profile.useFramePacing = source.useFramePacing
+        }
+
+        save()
+        reload()
+        return profile
+    }
+
+    var canDeleteProfiles: Bool { profiles.count > 1 }
+
+    func delete(_ profile: StreamProfile) {
+        guard canDeleteProfiles else { return }
+        let wasDefault = isDefault(profile)
+        context.delete(profile)
+        profiles.removeAll { $0 == profile }
+        if wasDefault {
+            settings.defaultProfile = profiles.first
+        }
+        save()
+        reload()
+    }
+
+    func move(fromOffsets source: IndexSet, toOffset destination: Int) {
+        var reordered = profiles
+        reordered.move(fromOffsets: source, toOffset: destination)
+        for (index, profile) in reordered.enumerated() {
+            profile.sortOrder = Int32(index)
+        }
+        profiles = reordered
+        update {}
+    }
+
+    private func uniqueName(_ base: String) -> String {
+        let names = Set(profiles.compactMap(\.name))
+        guard names.contains(base) else { return base }
+        var number = 2
+        while names.contains("\(base) \(number)") { number += 1 }
+        return "\(base) \(number)"
+    }
+}

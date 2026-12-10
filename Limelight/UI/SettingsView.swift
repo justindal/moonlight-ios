@@ -1,0 +1,215 @@
+import GameController
+import SwiftUI
+
+struct SettingsView: View {
+    @State private var store = SettingsStore()
+    @State private var path: [NSManagedObjectID] = []
+    @AppStorage(StartScreen.storageKey) private var startScreen = StartScreen.games.rawValue
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+
+    private let device = DeviceCapabilities.current
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            Form {
+                Section {
+                    Picker(selection: $startScreen) {
+                        ForEach(StartScreen.allCases) { screen in
+                            Text(screen.title).tag(screen.rawValue)
+                        }
+                    } label: {
+                        SettingsLabel("Start Screen", systemImage: "house")
+                    }
+                    .pickerStyle(.navigationLink)
+                }
+
+                profilesSection
+                inputSection
+
+                Section("Display") {
+                    Toggle(isOn: $store.statsOverlay) {
+                        SettingsLabel("Performance Stats", systemImage: "chart.bar.xaxis")
+                    }
+                }
+
+                Section("App") {
+                    NavigationLink {
+                        AboutView()
+                    } label: {
+                        SettingsLabel("About Moonlight", systemImage: "info")
+                    }
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationDestination(for: NSManagedObjectID.self) { id in
+                if let profile = store.profiles.first(where: { $0.objectID == id }) {
+                    StreamProfileEditor(profile: profile, store: store, device: device)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .tint(.moonlightAccent)
+        .onDisappear { store.save() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { store.save() }
+        }
+    }
+
+    private var profilesSection: some View {
+        Section {
+            ForEach(store.profiles, id: \.objectID) { profile in
+                NavigationLink(value: profile.objectID) {
+                    ProfileRow(profile: profile, isDefault: store.isDefault(profile), device: device)
+                }
+            }
+            .onMove { store.move(fromOffsets: $0, toOffset: $1) }
+
+            Button {
+                path.append(store.addProfile().objectID)
+            } label: {
+                SettingsLabel("New Profile", systemImage: "plus")
+            }
+        } header: {
+            Text("Stream Profiles")
+        } footer: {
+            Text("Each PC streams with the default profile unless you pick another one for it.")
+        }
+    }
+
+    private var inputSection: some View {
+        Section("Input") {
+            Picker(selection: $store.absoluteTouchMode) {
+                Text("Trackpad").tag(false)
+                Text("Direct Touch").tag(true)
+            } label: {
+                SettingsLabel("Touch Mode", systemImage: "hand.tap")
+            }
+            .pickerStyle(.navigationLink)
+
+            NavigationLink {
+                ControllersView(store: store)
+            } label: {
+                LabeledContent {
+                    Text(controllerSummary)
+                } label: {
+                    SettingsLabel("Controllers", systemImage: "gamecontroller")
+                }
+            }
+
+            Picker(selection: $store.onScreenControls) {
+                ForEach(OnScreenControlsMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            } label: {
+                SettingsLabel("On-Screen Controls", systemImage: "circle.grid.3x3")
+            }
+            .pickerStyle(.navigationLink)
+            .disabled(store.absoluteTouchMode)
+
+            NavigationLink {
+                KeyboardMouseView(store: store)
+            } label: {
+                SettingsLabel("Keyboard & Mouse", systemImage: "keyboard")
+            }
+        }
+    }
+
+    private var controllerSummary: String {
+        let count = GCController.controllers().count
+        return count == 0 ? String(localized: "None") : String(localized: "\(count) connected")
+    }
+}
+
+private struct ProfileRow: View {
+    @ObservedObject var profile: StreamProfile
+    let isDefault: Bool
+    let device: DeviceCapabilities
+
+    var body: some View {
+        LabeledContent {
+            Text(summary)
+        } label: {
+            SettingsLabel(verbatim: profile.name ?? "", systemImage: "bolt.fill")
+            if isDefault {
+                Text("Default")
+            }
+        }
+    }
+
+    private var summary: String {
+        let resolution = ResolutionPreset.shortTitle(width: Int(profile.width), height: Int(profile.height), on: device)
+        return "\(resolution) · \(profile.framerate) fps"
+    }
+}
+
+private struct ControllersView: View {
+    @Bindable var store: SettingsStore
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Multiple Controllers", isOn: $store.multiController)
+            } footer: {
+                Text("When off, every controller acts as player 1.")
+            }
+            Section {
+                Toggle("Swap A/B and X/Y Buttons", isOn: $store.swapABXYButtons)
+            } footer: {
+                Text("For controllers with a Nintendo-style button layout.")
+            }
+        }
+        .navigationTitle("Controllers")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct KeyboardMouseView: View {
+    @Bindable var store: SettingsStore
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Citrix X1 Mouse Support", isOn: $store.btMouseSupport)
+            } footer: {
+                Text("Use a Citrix X1 Bluetooth mouse as a mouse on the PC.")
+            }
+        }
+        .navigationTitle("Keyboard & Mouse")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct AboutView: View {
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Version", value: version)
+            }
+            Section {
+                Link("Website", destination: URL(string: "https://moonlight-stream.org")!)
+                Link("Setup Guide", destination: URL(string: "https://github.com/moonlight-stream/moonlight-docs/wiki/Setup-Guide")!)
+                Link("Troubleshooting", destination: URL(string: "https://github.com/moonlight-stream/moonlight-docs/wiki/Troubleshooting")!)
+            }
+        }
+        .navigationTitle("About Moonlight")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Lets the Objective-C UI present the SwiftUI settings.
+@objc final class SettingsViewFactory: NSObject {
+    @MainActor @objc static func makeSettingsViewController() -> UIViewController {
+        let controller = UIHostingController(rootView: SettingsView())
+        controller.modalPresentationStyle = .formSheet
+        return controller
+    }
+}
