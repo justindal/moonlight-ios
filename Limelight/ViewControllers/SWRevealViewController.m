@@ -692,9 +692,10 @@ const int FrontViewPositionNone = 0xff;
     // with view controller containment patterns, let's leave it for the sake of it!
     // CGRect frame = [[UIScreen mainScreen] applicationFrame];
     
-    // On iOS7 the applicationFrame does not return the whole screen. This is possibly a bug.
-    // As a workaround we use the screen bounds, this still works on iOS6, any zero based frame would work anyway!
-    CGRect frame = [[UIScreen mainScreen] bounds];
+    // Start at the window's size. The window resizes us from here on, since it can
+    // change size at any time on iPad.
+    UIWindow *window = [SceneDelegate activeWindow];
+    CGRect frame = window != nil ? window.bounds : CGRectZero;
 
     // create a custom content view for the controller
     _contentView = [[SWRevealView alloc] initWithFrame:frame controller:self];
