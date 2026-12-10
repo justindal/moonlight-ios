@@ -212,6 +212,34 @@
     [self.view addSubview:_tipLabel];
 }
 
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    
+    // The window can be resized at any time on iPad, so keep the stream
+    // and its labels sized to the view.
+    CGRect bounds = self.view.bounds;
+    if (_scrollView != nil) {
+        if (!CGRectEqualToRect(_scrollView.frame, bounds)) {
+            // A zoom level doesn't carry over to a new window size
+            [_scrollView setZoomScale:1.0 animated:NO];
+            _scrollView.frame = bounds;
+            _streamView.frame = CGRectMake(0, 0, bounds.size.width, bounds.size.height);
+            _scrollView.contentSize = bounds.size;
+        }
+    }
+    else {
+        _streamView.frame = bounds;
+    }
+    
+    _stageLabel.center = CGPointMake(bounds.size.width / 2, bounds.size.height / 2);
+    _spinner.center = CGPointMake(bounds.size.width / 2, bounds.size.height / 2 - _stageLabel.frame.size.height - _spinner.frame.size.height);
+    _tipLabel.center = CGPointMake(bounds.size.width / 2, bounds.size.height * 0.9);
+    
+    if (_overlayView != nil && !_overlayView.hidden) {
+        [self updateOverlayText:_overlayView.text];
+    }
+}
+
 - (UIView *)viewForZoomingInScrollView:(UIScrollView *)scrollView {
     return _streamView;
 }

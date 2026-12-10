@@ -8,6 +8,7 @@
 
 #import "StreamView.h"
 #include <Limelight.h>
+@import AVFoundation;
 #import "DataManager.h"
 #import "ControllerSupport.h"
 #import "KeyboardSupport.h"
@@ -25,6 +26,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     NSMutableSet* keysDown;
     
     float streamAspectRatio;
+    CGSize lastLayoutSize;
     
     // iOS 13.4 mouse support
     NSInteger lastMouseButtonMask;
@@ -174,6 +176,33 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     else {
         return [onScreenControls getLevel];
     }
+}
+
+- (void) layoutSubviews {
+    [super layoutSubviews];
+    
+    if (streamAspectRatio <= 0) {
+        return;
+    }
+    
+    // Keep the video letterboxed in the center as the window resizes
+    CGSize videoSize = [self getVideoAreaSize];
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    for (CALayer* layer in self.layer.sublayers) {
+        if ([layer isKindOfClass:[AVSampleBufferDisplayLayer class]]) {
+            layer.bounds = CGRectMake(0, 0, videoSize.width, videoSize.height);
+            layer.position = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
+        }
+    }
+    [CATransaction commit];
+    
+#if !TARGET_OS_TV
+    if (!CGSizeEqualToSize(self.bounds.size, lastLayoutSize)) {
+        [onScreenControls viewSizeChanged];
+    }
+#endif
+    lastLayoutSize = self.bounds.size;
 }
 
 - (CGSize) getVideoAreaSize {
