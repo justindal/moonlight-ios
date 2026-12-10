@@ -120,12 +120,15 @@ static NSMutableSet* hostList;
 - (void)disableUpButton {
 #if !TARGET_OS_TV
     [self->_upButton setTitle:nil];
+    // An empty item still draws a glass capsule, so hide it outright
+    self->_upButton.hidden = YES;
 #endif
 }
 
 - (void)enableUpButton {
 #if !TARGET_OS_TV
     [self->_upButton setTitle:@"Select New Host"];
+    self->_upButton.hidden = NO;
 #endif
 }
 
