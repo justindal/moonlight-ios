@@ -112,6 +112,14 @@
         }
     }
     
+    // 4:4:4 HEVC if the user turned it on. The host only picks it if it can encode it.
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"enableYUV444"] && (config.supportedVideoFormats & VIDEO_FORMAT_H265)) {
+        config.supportedVideoFormats |= VIDEO_FORMAT_H265_REXT8_444;
+        if (config.supportedVideoFormats & VIDEO_FORMAT_H265_MAIN10) {
+            config.supportedVideoFormats |= VIDEO_FORMAT_H265_REXT10_444;
+        }
+    }
+    
 #if defined(__IPHONE_16_0) || defined(__TVOS_16_0)
     // Add the AV1 Main10 format if AV1 and HDR are both enabled and supported
     if ((config.supportedVideoFormats & VIDEO_FORMAT_MASK_AV1) && streamSettings.enableHdr &&

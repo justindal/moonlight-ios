@@ -34,10 +34,17 @@ struct SettingsView: View {
                 profilesSection
                 inputSection
 
-                Section("Display") {
+                Section {
                     Toggle(isOn: $store.statsOverlay) {
                         SettingsLabel("Performance Stats", systemImage: "chart.bar.xaxis")
                     }
+                    Toggle(isOn: $store.fullChroma) {
+                        SettingsLabel("4:4:4 Color", systemImage: "paintpalette")
+                    }
+                } header: {
+                    Text("Display")
+                } footer: {
+                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. It's experimental.")
                 }
 
                 Section("App") {

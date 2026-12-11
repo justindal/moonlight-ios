@@ -122,6 +122,12 @@ final class SettingsStore {
         set { update { settings.btMouseSupport = newValue } }
     }
 
+    /// Asks the PC for full color resolution. Kept on the device, not in a profile.
+    var fullChroma: Bool {
+        get { _ = revision; return UserDefaults.standard.bool(forKey: "enableYUV444") }
+        set { update { UserDefaults.standard.set(newValue, forKey: "enableYUV444") } }
+    }
+
     var statsOverlay: Bool {
         get { _ = revision; return settings.statsOverlay }
         set { update { settings.statsOverlay = newValue } }
