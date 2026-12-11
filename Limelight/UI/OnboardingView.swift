@@ -61,7 +61,7 @@ struct OnboardingView: View {
         OnboardingPage(
             symbol: "wifi",
             title: "Find PCs on Your Network",
-            message: "Moonlight looks for PCs running Sunshine or GeForce Experience on your local network. iOS will ask you to allow this next."
+            message: "Moonlight looks for PCs running Sunshine or GeForce Experience on your local network. You'll be asked to allow this next."
         ) {
             EmptyView()
         } actions: {
@@ -124,9 +124,11 @@ struct OnboardingView: View {
                         .autocorrectionDisabled()
                         .submitLabel(.go)
                         .onSubmit(add)
+                        #if os(iOS)
                         .padding(.horizontal, 16)
                         .frame(minHeight: 48)
                         .background(.background.secondary, in: .rect(cornerRadius: 14, style: .continuous))
+                        #endif
                     Button(action: add) {
                         if isAdding {
                             ProgressView()

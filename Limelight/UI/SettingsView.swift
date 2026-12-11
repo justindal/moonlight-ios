@@ -55,7 +55,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            .navigationTitle("Settings")
+            .tabRootTitle("Settings")
             .navigationDestination(for: NSManagedObjectID.self) { id in
                 if let profile = store.profiles.first(where: { $0.objectID == id }) {
                     StreamProfileEditor(profile: profile, store: store, device: device)
@@ -100,6 +100,7 @@ struct SettingsView: View {
 
     private var inputSection: some View {
         Section("Input") {
+            #if os(iOS)
             Picker(selection: $store.touchMode) {
                 Text("Trackpad").tag(SettingsStore.TouchMode.trackpad)
                 Text("Direct Touch").tag(SettingsStore.TouchMode.direct)
@@ -108,6 +109,7 @@ struct SettingsView: View {
                 SettingsLabel("Touch Mode", systemImage: "hand.tap")
             }
             .pickerStyle(.navigationLink)
+            #endif
 
             NavigationLink {
                 ControllersView(store: store)
@@ -119,6 +121,7 @@ struct SettingsView: View {
                 }
             }
 
+            #if os(iOS)
             Picker(selection: $store.onScreenControls) {
                 ForEach(OnScreenControlsMode.allCases) { mode in
                     Text(mode.title).tag(mode)
@@ -128,6 +131,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.navigationLink)
             .disabled(store.absoluteTouchMode)
+            #endif
 
             NavigationLink {
                 KeyboardMouseView(store: store)

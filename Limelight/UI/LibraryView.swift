@@ -47,7 +47,7 @@ struct LibraryView: View {
                 .padding()
             }
         }
-        .navigationTitle("Library")
+        .tabRootTitle("Library")
         #if os(iOS)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Games and PCs")
         #else

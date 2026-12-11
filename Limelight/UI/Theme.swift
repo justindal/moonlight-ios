@@ -75,3 +75,15 @@ extension View {
         #endif
     }
 }
+
+extension View {
+    /// The title of a tab's first screen. The tvOS sidebar already names the tab.
+    @ViewBuilder
+    func tabRootTitle(_ title: LocalizedStringKey) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        navigationTitle(title)
+        #endif
+    }
+}

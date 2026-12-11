@@ -105,7 +105,9 @@ struct PCDetailView: View {
                 }
             }
         }
+        #if os(iOS)
         .navigationTitle(host.name)
+        #endif
         .inlineNavigationTitle()
         .alert(item: $testResult) { result in
             Alert(title: Text(result.title), message: Text(result.message))

@@ -2,6 +2,16 @@ import SwiftUI
 
 /// What's playing, what was played lately, and the PCs.
 struct HomeView: View {
+    #if os(tvOS)
+    private static let hostCardWidth: CGFloat = 560
+    private static let hostSpacing: CGFloat = 40
+    private static let recentTileWidth: CGFloat = 240
+    #else
+    private static let recentTileWidth: CGFloat = 120
+    private static let hostCardWidth: CGFloat = 300
+    private static let hostSpacing: CGFloat = 12
+    #endif
+
     @Environment(HostStore.self) private var hosts
     @Environment(AppRouter.self) private var router
     @AppStorage(StartScreen.storageKey) private var startScreen = StartScreen.games.rawValue
@@ -24,7 +34,7 @@ struct HomeView: View {
             .padding(.vertical, 16)
         }
         .background(alignment: .top) { backdrop }
-        .navigationTitle("Home")
+        .tabRootTitle("Home")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -59,7 +69,7 @@ struct HomeView: View {
                                 hosts.play(game)
                             } label: {
                                 GameTile(game: game)
-                                    .frame(width: 120)
+                                    .frame(width: Self.recentTileWidth)
                             }
                             .tileButtonStyle()
                             .contextMenu { GameMenu(game: game) }
@@ -77,7 +87,7 @@ struct HomeView: View {
     private var computers: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader("Computers")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.hostCardWidth), spacing: Self.hostSpacing)], spacing: Self.hostSpacing) {
                 ForEach(hosts.hosts) { host in
                     NavigationLink(value: PCRoute(hostID: host.id)) {
                         HostCard(host: host)
@@ -199,12 +209,20 @@ private struct HostCard: View {
     @Environment(HostStore.self) private var hosts
     let host: HostItem
 
+    #if os(tvOS)
+    private static let iconSize: CGFloat = 80
+    private static let padding: CGFloat = 24
+    #else
+    private static let iconSize: CGFloat = 44
+    private static let padding: CGFloat = 14
+    #endif
+
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: "desktopcomputer")
                 .font(.title2)
                 .foregroundStyle(host.status == .online ? Color.moonlightAccent : .secondary)
-                .frame(width: 44, height: 44)
+                .frame(width: Self.iconSize, height: Self.iconSize)
                 .background(.quaternary, in: .rect(cornerRadius: 10, style: .continuous))
 
             VStack(alignment: .leading, spacing: 3) {
@@ -228,12 +246,14 @@ private struct HostCard: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
             } else {
+                #if os(iOS)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
+                #endif
             }
         }
-        .padding(14)
+        .padding(Self.padding)
         .background(.background.secondary, in: .rect(cornerRadius: 16, style: .continuous))
         .contentShape(.rect)
     }
