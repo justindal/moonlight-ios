@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D43833A829BB9103B5 /* PassthroughTouchHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D48CA2CF573438A676 /* PassthroughTouchHandler.m */; };
 		A1B2C3D4C0B802B79C14E9FE /* Tips.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D45719D9F5C1236CBD /* Tips.swift */; };
 		A1B2C3D4FD2E5315A52FC185 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000200 /* Theme.swift */; };
 		A1B2C3D4AFD1D7D1813ABFA8 /* StreamSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D440A932BC23CC3BB6 /* StreamSession.swift */; };
@@ -253,6 +254,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D48CA2CF573438A676 /* PassthroughTouchHandler.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PassthroughTouchHandler.m; sourceTree = "<group>"; };
+		A1B2C3D42881A6F28C5C8A26 /* PassthroughTouchHandler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PassthroughTouchHandler.h; sourceTree = "<group>"; };
 		A1B2C3D43529C509FE1E868A /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
 		A1B2C3D4AF782CBB7D087621 /* Moonlight.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Moonlight.entitlements; sourceTree = "<group>"; };
 		A1B2C3D43982AA5E4EE9015C /* Intents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Intents.swift; sourceTree = "<group>"; };
@@ -669,6 +672,8 @@
 		FB89460919F646E200339C8A /* Input */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D48CA2CF573438A676 /* PassthroughTouchHandler.m */,
+				A1B2C3D42881A6F28C5C8A26 /* PassthroughTouchHandler.h */,
 				FB89460A19F646E200339C8A /* ControllerSupport.h */,
 				FB89460B19F646E200339C8A /* ControllerSupport.m */,
 				FB89460C19F646E200339C8A /* StreamView.h */,
@@ -1145,6 +1150,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D43833A829BB9103B5 /* PassthroughTouchHandler.m in Sources */,
 				A1B2C3D47F355ABC7F932C1E /* WidgetSnapshot.swift in Sources */,
 				A1B2C3D45DF71DF4E225E886 /* Intents.swift in Sources */,
 				A1B2C3D497C54F0F21469E6F /* Tips.swift in Sources */,

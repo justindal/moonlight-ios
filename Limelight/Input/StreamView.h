@@ -46,6 +46,10 @@
 // Stops sending key presses while the stream menu is open. Key releases still go through.
 @property (nonatomic) BOOL inputPaused;
 
+// The letterboxed video's size, and a point in the view moved into video coordinates
+- (CGSize) getVideoAreaSize;
+- (CGPoint) adjustCoordinatesForVideoArea:(CGPoint)point;
+
 #if !TARGET_OS_TV
 - (void) updateCursorLocation:(CGPoint)location isMouse:(BOOL)isMouse;
 #endif

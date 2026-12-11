@@ -14,6 +14,9 @@
 #import "KeyboardSupport.h"
 #import "RelativeTouchHandler.h"
 #import "AbsoluteTouchHandler.h"
+#if !TARGET_OS_TV
+#import "PassthroughTouchHandler.h"
+#endif
 #import "KeyboardInputField.h"
 
 static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
@@ -69,7 +72,10 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     self->touchHandler = [[RelativeTouchHandler alloc] initWithView:self];
 #else
     // iOS uses RelativeTouchHandler or AbsoluteTouchHandler depending on user preference
-    if (settings.absoluteTouchMode) {
+    if (settings.absoluteTouchMode && [[NSUserDefaults standardUserDefaults] boolForKey:@"multitouchPassthrough"]) {
+        self->touchHandler = [[PassthroughTouchHandler alloc] initWithView:self];
+    }
+    else if (settings.absoluteTouchMode) {
         self->touchHandler = [[AbsoluteTouchHandler alloc] initWithView:self];
     }
     else {
@@ -431,7 +437,8 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         // is triggered.
         [touchHandler touchesBegan:touches withEvent:event];
         
-        if ([[event allTouches] count] == 3) {
+        // Games can use three fingers in multitouch mode, so the keyboard is in the stream menu there
+        if ([[event allTouches] count] == 3 && ![touchHandler isKindOfClass:NSClassFromString(@"PassthroughTouchHandler")]) {
             [self toggleKeyboard];
         }
     }

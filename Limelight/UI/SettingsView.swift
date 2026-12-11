@@ -93,9 +93,10 @@ struct SettingsView: View {
 
     private var inputSection: some View {
         Section("Input") {
-            Picker(selection: $store.absoluteTouchMode) {
-                Text("Trackpad").tag(false)
-                Text("Direct Touch").tag(true)
+            Picker(selection: $store.touchMode) {
+                Text("Trackpad").tag(SettingsStore.TouchMode.trackpad)
+                Text("Direct Touch").tag(SettingsStore.TouchMode.direct)
+                Text("Multitouch").tag(SettingsStore.TouchMode.multitouch)
             } label: {
                 SettingsLabel("Touch Mode", systemImage: "hand.tap")
             }

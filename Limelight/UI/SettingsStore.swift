@@ -83,6 +83,25 @@ final class SettingsStore {
         set { update { settings.absoluteTouchMode = newValue } }
     }
 
+    enum TouchMode: Hashable {
+        case trackpad, direct, multitouch
+    }
+
+    /// Multitouch is direct touch with every finger sent to the PC, so it shares that setting
+    var touchMode: TouchMode {
+        get {
+            _ = revision
+            guard settings.absoluteTouchMode else { return .trackpad }
+            return UserDefaults.standard.bool(forKey: "multitouchPassthrough") ? .multitouch : .direct
+        }
+        set {
+            update {
+                settings.absoluteTouchMode = newValue != .trackpad
+                UserDefaults.standard.set(newValue == .multitouch, forKey: "multitouchPassthrough")
+            }
+        }
+    }
+
     var onScreenControls: OnScreenControlsMode {
         get { _ = revision; return OnScreenControlsMode(rawValue: settings.onscreenControls?.intValue ?? 1) ?? .automatic }
         set { update { settings.onscreenControls = NSNumber(value: newValue.rawValue) } }
