@@ -13,5 +13,7 @@
 - (id) initWithHost:(TemporaryHost*)host uniqueId:(NSString*)uniqueId;
 - (void) discoverHost;
 - (TemporaryHost*) getHost;
+// Polls again right away, such as after the network changes
+- (void) wakeUp;
 
 @end

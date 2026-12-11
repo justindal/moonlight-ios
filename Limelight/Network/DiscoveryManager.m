@@ -15,6 +15,8 @@
 #import "ServerInfoResponse.h"
 #import "IdManager.h"
 
+@import Network;
+
 #include <Limelight.h>
 #include <arpa/inet.h>
 #include <sys/socket.h>
@@ -29,6 +31,7 @@
     NSString* _uniqueId;
     NSData* _cert;
     BOOL shouldDiscover;
+    nw_path_monitor_t _pathMonitor;
 }
 
 - (id)initWithHosts:(NSArray *)hosts andCallback:(id<DiscoveryCallback>)callback {
@@ -51,7 +54,40 @@
     [CryptoManager generateKeyPairUsingSSL];
     _uniqueId = [IdManager getUniqueId];
     _cert = [CryptoManager readCertFromFile];
+    
+    // Check every PC right away when Wi-Fi comes back or the network
+    // changes, instead of waiting for the next poll
+    __weak typeof(self) weakSelf = self;
+    __block BOOL firstUpdate = YES;
+    _pathMonitor = nw_path_monitor_create();
+    nw_path_monitor_set_queue(_pathMonitor, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+    nw_path_monitor_set_update_handler(_pathMonitor, ^(nw_path_t path) {
+        if (firstUpdate) {
+            firstUpdate = NO;
+            return;
+        }
+        if (nw_path_get_status(path) == nw_path_status_satisfied) {
+            [weakSelf networkChanged];
+        }
+    });
+    nw_path_monitor_start(_pathMonitor);
     return self;
+}
+
+- (void)dealloc {
+    nw_path_monitor_cancel(_pathMonitor);
+}
+
+- (void)networkChanged {
+    if (!shouldDiscover) {
+        return;
+    }
+    Log(LOG_I, @"Network changed, checking PCs again");
+    for (NSOperation* operation in [_opQueue operations]) {
+        if ([operation isKindOfClass:[DiscoveryWorker class]]) {
+            [(DiscoveryWorker*)operation wakeUp];
+        }
+    }
 }
 
 + (BOOL) isAddressLAN:(in_addr_t)addr {

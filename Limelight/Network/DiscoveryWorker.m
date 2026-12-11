@@ -16,6 +16,8 @@
 @implementation DiscoveryWorker {
     TemporaryHost* _host;
     NSString* _uniqueId;
+    NSCondition* _wakeCondition;
+    BOOL _wakeRequested;
 }
 
 static const float POLL_RATE = 2.0f; // Poll every 2 seconds
@@ -24,6 +26,7 @@ static const float POLL_RATE = 2.0f; // Poll every 2 seconds
     self = [super init];
     _host = host;
     _uniqueId = uniqueId;
+    _wakeCondition = [[NSCondition alloc] init];
     return self;
 }
 
@@ -34,10 +37,27 @@ static const float POLL_RATE = 2.0f; // Poll every 2 seconds
 - (void)main {
     while (!self.cancelled) {
         [self discoverHost];
-        if (!self.cancelled) {
-            [NSThread sleepForTimeInterval:POLL_RATE];
-        }
+        
+        // Wait for the next poll, but stop waiting as soon as
+        // we're cancelled or the network changes
+        [_wakeCondition lock];
+        NSDate* deadline = [NSDate dateWithTimeIntervalSinceNow:POLL_RATE];
+        while (!self.cancelled && !_wakeRequested && [_wakeCondition waitUntilDate:deadline]);
+        _wakeRequested = NO;
+        [_wakeCondition unlock];
     }
+}
+
+- (void)wakeUp {
+    [_wakeCondition lock];
+    _wakeRequested = YES;
+    [_wakeCondition signal];
+    [_wakeCondition unlock];
+}
+
+- (void)cancel {
+    [super cancel];
+    [self wakeUp];
 }
 
 - (NSArray*) getHostAddressList {
