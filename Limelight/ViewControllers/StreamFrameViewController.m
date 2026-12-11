@@ -1053,6 +1053,14 @@
     [_streamView setOnScreenControlsLevel:(OnScreenControlsLevel)level];
 }
 
+- (NSInteger)touchMode {
+    return [_streamView touchMode];
+}
+
+- (void)setTouchMode:(NSInteger)mode {
+    [_streamView setTouchMode:mode];
+}
+
 - (void)setFillsScreen:(BOOL)fillsScreen {
     _streamView.fillsScreen = fillsScreen;
 }

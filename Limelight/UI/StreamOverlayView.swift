@@ -299,6 +299,18 @@ private struct StreamMenu: View {
                     MenuRowLabel(title: "Video", value: session.fillsScreen ? "Fill" : "Fit", systemImage: "aspectratio")
                 }
 
+                #if os(iOS)
+                Menu {
+                    Picker("Touch", selection: $session.touchMode) {
+                        Text("Trackpad").tag(0)
+                        Text("Direct Touch").tag(1)
+                        Text("Multitouch").tag(2)
+                    }
+                } label: {
+                    MenuRowLabel(title: "Touch", value: touchLabel, systemImage: "hand.tap")
+                }
+                #endif
+
                 if !GCController.controllers().isEmpty {
                     Menu {
                         Picker("Gamepad", selection: $session.controllerMouseMode) {
@@ -366,6 +378,14 @@ private struct StreamMenu: View {
     private var qualityLine: String {
         let mbps = (Double(session.info.bitrateKbps) / 1000).formatted(.number.precision(.fractionLength(0...1)))
         return "\(session.info.hostName) · \(session.info.profileName) · \(session.info.resolution) \(session.info.frameRate) fps · \(mbps) Mbps"
+    }
+
+    private var touchLabel: LocalizedStringKey {
+        switch session.touchMode {
+        case 1: "Direct Touch"
+        case 2: "Multitouch"
+        default: "Trackpad"
+        }
     }
 
     private var statsLabel: LocalizedStringKey {

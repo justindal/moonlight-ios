@@ -74,6 +74,15 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
         didSet { actions?.setControllerMouseMode(controllerMouseMode) }
     }
 
+    /// How touches reach the PC, for this stream only. Uses SettingsStore.TouchMode's values.
+    var touchMode = 0 {
+        didSet {
+            guard touchMode != oldValue, let actions else { return }
+            actions.setTouchMode(touchMode)
+            refreshControlsMode()
+        }
+    }
+
     /// Nil when on-screen controls aren't available, such as in absolute touch mode.
     var controlsMode: ControlsMode? {
         didSet {
@@ -147,15 +156,20 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
         withAnimation { isConnectionPoor = poor }
     }
 
-    func openMenu() {
-        guard phase == .streaming else { return }
-        StreamMenuTip().invalidate(reason: .actionPerformed)
+    private func refreshControlsMode() {
         if let actions, actions.supportsOnScreenControls() {
             // Levels above Full are the automatic ones chosen for a connected controller
             controlsMode = ControlsMode(rawValue: actions.onScreenControlsLevel()) ?? .auto
         } else {
             controlsMode = nil
         }
+    }
+
+    func openMenu() {
+        guard phase == .streaming else { return }
+        StreamMenuTip().invalidate(reason: .actionPerformed)
+        if let actions { touchMode = actions.touchMode() }
+        refreshControlsMode()
         withAnimation(.spring(duration: 0.35)) { isMenuOpen = true }
         #if os(iOS)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()

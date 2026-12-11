@@ -39,6 +39,9 @@
 - (void) setOnScreenControlsLevel:(OnScreenControlsLevel)level;
 // False in absolute touch mode, where on-screen controls are off
 - (BOOL) supportsOnScreenControls;
+// Trackpad (0), Direct Touch (1) or Multitouch (2)
+- (NSInteger) touchMode;
+- (void) setTouchMode:(NSInteger)mode;
 
 // Crops the video to fill the view instead of letterboxing it
 @property (nonatomic) BOOL fillsScreen;

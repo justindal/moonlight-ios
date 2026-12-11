@@ -31,6 +31,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setFillsScreen:(BOOL)fillsScreen;
 // Uses the gamepad as a mouse until turned off.
 - (void)setControllerMouseMode:(BOOL)enabled;
+// Trackpad (0), Direct Touch (1) or Multitouch (2), for this stream only
+- (NSInteger)touchMode;
+- (void)setTouchMode:(NSInteger)mode;
 
 @end
 

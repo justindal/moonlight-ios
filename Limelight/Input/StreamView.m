@@ -188,7 +188,46 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 #if TARGET_OS_TV
     return NO;
 #else
-    return onScreenControls != nil && ![touchHandler isKindOfClass:[AbsoluteTouchHandler class]];
+    return onScreenControls != nil && [touchHandler isKindOfClass:[RelativeTouchHandler class]];
+#endif
+}
+
+- (NSInteger) touchMode {
+#if !TARGET_OS_TV
+    if ([touchHandler isKindOfClass:[PassthroughTouchHandler class]]) {
+        return 2;
+    }
+    if ([touchHandler isKindOfClass:[AbsoluteTouchHandler class]]) {
+        return 1;
+    }
+#endif
+    return 0;
+}
+
+- (void) setTouchMode:(NSInteger)mode {
+#if !TARGET_OS_TV
+    if (mode == [self touchMode]) {
+        return;
+    }
+    // End any touch the old handler is tracking before it goes away
+    [touchHandler touchesCancelled:[NSSet set] withEvent:nil];
+    
+    switch (mode) {
+        case 2:
+            touchHandler = [[PassthroughTouchHandler alloc] initWithView:self];
+            break;
+        case 1:
+            touchHandler = [[AbsoluteTouchHandler alloc] initWithView:self];
+            break;
+        default:
+            touchHandler = [[RelativeTouchHandler alloc] initWithView:self];
+            break;
+    }
+    
+    if (mode != 0) {
+        // On-screen controls would cover the touches meant for the game
+        [onScreenControls setLevel:OnScreenControlsLevelOff];
+    }
 #endif
 }
 
