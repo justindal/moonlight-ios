@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4796C5426F85ED99B /* OnScreenControlsEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D49A9C8F42C485EB21 /* OnScreenControlsEditor.swift */; };
 		A1B2C3D434587208E5866996 /* KeyboardBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4FFF224D658233B60 /* KeyboardBar.swift */; };
 		A1B2C3D426B0FBFB28003ACD /* ControllerNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4AF864A61861D4F97 /* ControllerNavigator.swift */; };
 		A1B2C3D4B26307E459A81406 /* ControllerNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4AF864A61861D4F97 /* ControllerNavigator.swift */; };
@@ -269,6 +270,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D49A9C8F42C485EB21 /* OnScreenControlsEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnScreenControlsEditor.swift; sourceTree = "<group>"; };
 		A1B2C3D4FFF224D658233B60 /* KeyboardBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardBar.swift; sourceTree = "<group>"; };
 		A1B2C3D4AF864A61861D4F97 /* ControllerNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerNavigator.swift; sourceTree = "<group>"; };
 		A1B2C3D4A720D6E34D864C8E /* GameOptionsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameOptionsSheet.swift; sourceTree = "<group>"; };
@@ -526,6 +528,7 @@
 		A1B2C3D40000000000000100 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D49A9C8F42C485EB21 /* OnScreenControlsEditor.swift */,
 				A1B2C3D4FFF224D658233B60 /* KeyboardBar.swift */,
 				A1B2C3D4AF864A61861D4F97 /* ControllerNavigator.swift */,
 				A1B2C3D4A720D6E34D864C8E /* GameOptionsSheet.swift */,
@@ -1175,6 +1178,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4796C5426F85ED99B /* OnScreenControlsEditor.swift in Sources */,
 				A1B2C3D434587208E5866996 /* KeyboardBar.swift in Sources */,
 				A1B2C3D4B26307E459A81406 /* ControllerNavigator.swift in Sources */,
 				A1B2C3D4BE219E2B19B0FBC0 /* GameOptionsSheet.swift in Sources */,

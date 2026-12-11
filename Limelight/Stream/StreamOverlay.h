@@ -36,6 +36,8 @@ typedef NS_ENUM(NSInteger, StreamProblemCause) {
 // Off, Simple or Full, as an OnScreenControlsLevel.
 - (NSInteger)onScreenControlsLevel;
 - (void)setOnScreenControlsLevel:(NSInteger)level;
+// Redraws on-screen controls after their layout was edited.
+- (void)reloadOnScreenControlsLayout;
 // Crops the video to fill the screen instead of letterboxing it.
 - (void)setFillsScreen:(BOOL)fillsScreen;
 // Uses the gamepad as a mouse until turned off.

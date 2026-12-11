@@ -312,6 +312,7 @@ private struct StreamHandle: View {
 
 private struct StreamMenu: View {
     @Bindable var session: StreamSession
+    @State private var isEditingControls = false
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -386,6 +387,11 @@ private struct StreamMenu: View {
                             Text("Simple").tag(StreamSession.ControlsMode?.some(.simple))
                             Text("Full").tag(StreamSession.ControlsMode?.some(.full))
                         }
+                        #if os(iOS)
+                        Button("Edit Layout…", systemImage: "slider.horizontal.below.square.and.square.filled") {
+                            isEditingControls = true
+                        }
+                        #endif
                     } label: {
                         MenuRowLabel(title: "Controls", value: controlsLabel, systemImage: "gamecontroller")
                     }
@@ -402,6 +408,13 @@ private struct StreamMenu: View {
         .frame(maxWidth: 520)
         .streamGlass(cornerRadius: 28)
         .padding(.horizontal, 16)
+        #if os(iOS)
+        .fullScreenCover(isPresented: $isEditingControls) {
+            OnScreenControlsEditor {
+                session.actions?.reloadOnScreenControlsLayout()
+            }
+        }
+        #endif
     }
 
     private var header: some View {

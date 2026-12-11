@@ -101,6 +101,9 @@
     "A" : {
 
     },
+    "A, B, X and Y" : {
+
+    },
     "About Moonlight" : {
 
     },
@@ -251,6 +254,9 @@
     "Custom" : {
 
     },
+    "D-Pad" : {
+
+    },
     "D-Pad Down" : {
 
     },
@@ -305,6 +311,12 @@
     "Down Arrow" : {
 
     },
+    "Drag the controls to move them" : {
+
+    },
+    "Drag to move." : {
+
+    },
     "DualSense controllers also get adaptive triggers, the light bar and motion when a game uses them." : {
 
     },
@@ -312,6 +324,12 @@
 
     },
     "Each PC's Own Profile" : {
+
+    },
+    "Edit Layout" : {
+
+    },
+    "Edit Layout…" : {
 
     },
     "Edit profiles in Settings." : {
@@ -521,6 +539,9 @@
     "Move closer to the router, use 5 GHz Wi-Fi or Ethernet, or lower the bitrate." : {
 
     },
+    "Move the buttons and sticks where your thumbs want them, and change their size and opacity. You can also do this from the menu while playing." : {
+
+    },
     "Multiple Controllers" : {
 
     },
@@ -588,6 +609,9 @@
 
     },
     "Online" : {
+
+    },
+    "Opacity" : {
 
     },
     "Open Game" : {
@@ -771,6 +795,9 @@
     "Renderer" : {
 
     },
+    "Reset" : {
+
+    },
     "Reset All Buttons" : {
 
     },
@@ -804,6 +831,9 @@
     "Scrolling" : {
 
     },
+    "Select" : {
+
+    },
     "Send System Shortcuts to the PC" : {
 
     },
@@ -825,6 +855,9 @@
     "Share" : {
 
     },
+    "Show" : {
+
+    },
     "Show Game" : {
 
     },
@@ -835,6 +868,9 @@
 
     },
     "Simple" : {
+
+    },
+    "Size" : {
 
     },
     "Smoother video for a little more latency." : {
@@ -850,6 +886,9 @@
 
     },
     "Square" : {
+
+    },
+    "Start" : {
 
     },
     "Start Playing" : {

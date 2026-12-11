@@ -174,14 +174,15 @@ struct SettingsView: View {
             }
 
             #if os(iOS)
-            Picker(selection: $store.onScreenControls) {
-                ForEach(OnScreenControlsMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
-                }
+            NavigationLink {
+                OnScreenControlsSettingsView(store: store)
             } label: {
-                SettingsLabel("On-Screen Controls", systemImage: "circle.grid.3x3")
+                LabeledContent {
+                    Text(store.onScreenControls.title)
+                } label: {
+                    SettingsLabel("On-Screen Controls", systemImage: "circle.grid.3x3")
+                }
             }
-            .pickerStyle(.navigationLink)
             .disabled(store.absoluteTouchMode)
             #endif
 
@@ -246,6 +247,40 @@ private struct ControllersView: View {
         .inlineNavigationTitle()
     }
 }
+
+#if os(iOS)
+private struct OnScreenControlsSettingsView: View {
+    @Bindable var store: SettingsStore
+    @State private var isEditing = false
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Show", selection: $store.onScreenControls) {
+                    ForEach(OnScreenControlsMode.allCases) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+            Section {
+                Button("Edit Layout") {
+                    isEditing = true
+                }
+            } footer: {
+                Text("Move the buttons and sticks where your thumbs want them, and change their size and opacity. You can also do this from the menu while playing.")
+            }
+        }
+        .formTint()
+        .navigationTitle("On-Screen Controls")
+        .inlineNavigationTitle()
+        .fullScreenCover(isPresented: $isEditing) {
+            OnScreenControlsEditor()
+        }
+    }
+}
+#endif
 
 /// Reads `dismiss` on its own, so a push doesn't rebuild the whole settings list.
 private struct DoneButton: View {

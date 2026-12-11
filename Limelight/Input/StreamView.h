@@ -37,6 +37,7 @@
 - (void) toggleKeyboard;
 - (OnScreenControlsLevel) getCurrentOscState;
 - (void) setOnScreenControlsLevel:(OnScreenControlsLevel)level;
+- (void) reloadOnScreenControlsLayout;
 // False in absolute touch mode, where on-screen controls are off
 - (BOOL) supportsOnScreenControls;
 // Trackpad (0), Direct Touch (1) or Multitouch (2)

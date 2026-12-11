@@ -190,6 +190,12 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 #endif
 }
 
+- (void) reloadOnScreenControlsLayout {
+#if !TARGET_OS_TV
+    [onScreenControls reloadLayout];
+#endif
+}
+
 - (BOOL) supportsOnScreenControls {
 #if TARGET_OS_TV
     return NO;

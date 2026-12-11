@@ -1060,6 +1060,10 @@
     [_streamView setOnScreenControlsLevel:(OnScreenControlsLevel)level];
 }
 
+- (void)reloadOnScreenControlsLayout {
+    [_streamView reloadOnScreenControlsLayout];
+}
+
 - (NSInteger)touchMode {
     return [_streamView touchMode];
 }

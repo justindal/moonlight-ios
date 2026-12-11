@@ -33,5 +33,7 @@ typedef NS_ENUM(NSInteger, OnScreenControlsLevel) {
 - (OnScreenControlsLevel) getLevel;
 - (void) show;
 - (void) viewSizeChanged;
+// Reads the layout saved by the on-screen controls editor again and redraws.
+- (void) reloadLayout;
 
 @end

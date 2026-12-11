@@ -69,7 +69,12 @@
     Controller *_controller;
     NSMutableArray* _deadTouches;
     BOOL _swapABXY;
+    // Positions, size and opacity from the editor, in OnScreenLayout's format
+    NSDictionary* _layout;
 }
+
+// The key the editor saves its layout under. Matches OnScreenLayout.storageKey.
+static NSString* const LayoutKey = @"onScreenLayout";
 
 static const float EDGE_WIDTH = .05;
 
@@ -121,6 +126,7 @@ static float L3_Y;
     _swapABXY = streamConfig.swapABXYButtons;
     
     _iPad = ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad);
+    _layout = [[NSUserDefaults standardUserDefaults] dictionaryForKey:LayoutKey];
     [self updateControlArea];
     
     _aButton = [CALayer layer];
@@ -172,6 +178,86 @@ static float L3_Y;
         [CATransaction setDisableActions:YES];
         [self updateControls];
         [CATransaction commit];
+    }
+}
+
+- (void) reloadLayout {
+    _layout = [[NSUserDefaults standardUserDefaults] dictionaryForKey:LayoutKey];
+    if (_visible) {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        [self updateControls];
+        [CATransaction commit];
+    }
+}
+
+// Moves controls to where they were dragged in the editor, as fractions of the control area.
+- (void) applyCustomPositions {
+    NSDictionary* positions = _layout[@"positions"];
+    if (![positions isKindOfClass:[NSDictionary class]]) {
+        return;
+    }
+#define APPLY_POSITION(key, X, Y) { \
+        NSArray* point = positions[key]; \
+        if ([point isKindOfClass:[NSArray class]] && point.count == 2) { \
+            X = [point[0] floatValue] * _controlArea.size.width + _controlArea.origin.x; \
+            Y = [point[1] floatValue] * _controlArea.size.height + _controlArea.origin.y; \
+        } \
+    }
+    APPLY_POSITION(@"dpad", D_PAD_CENTER_X, D_PAD_CENTER_Y);
+    APPLY_POSITION(@"face", BUTTON_CENTER_X, BUTTON_CENTER_Y);
+    APPLY_POSITION(@"leftStick", LS_CENTER_X, LS_CENTER_Y);
+    APPLY_POSITION(@"rightStick", RS_CENTER_X, RS_CENTER_Y);
+    APPLY_POSITION(@"start", START_X, START_Y);
+    APPLY_POSITION(@"select", SELECT_X, SELECT_Y);
+    APPLY_POSITION(@"l1", L1_X, L1_Y);
+    APPLY_POSITION(@"l2", L2_X, L2_Y);
+    APPLY_POSITION(@"r1", R1_X, R1_Y);
+    APPLY_POSITION(@"r2", R2_X, R2_Y);
+#undef APPLY_POSITION
+}
+
+// Scales each layer's frame about a point, so a group like the face buttons grows together.
+- (void) scaleLayers:(NSArray<CALayer*>*)layers about:(CGPoint)center by:(CGFloat)scale {
+    for (CALayer* layer in layers) {
+        if (layer.superlayer == nil) {
+            continue;
+        }
+        CGRect frame = layer.frame;
+        CGPoint mid = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
+        CGPoint origin = center.x == CGFLOAT_MAX ? mid : center;
+        CGPoint moved = CGPointMake(origin.x + (mid.x - origin.x) * scale, origin.y + (mid.y - origin.y) * scale);
+        CGSize size = CGSizeMake(frame.size.width * scale, frame.size.height * scale);
+        layer.frame = CGRectMake(moved.x - size.width / 2, moved.y - size.height / 2, size.width, size.height);
+    }
+}
+
+// Applies the editor's size and opacity to the drawn controls.
+- (void) applyAppearance {
+    NSNumber* scaleValue = _layout[@"scale"];
+    NSNumber* opacityValue = _layout[@"opacity"];
+    CGFloat scale = [scaleValue isKindOfClass:[NSNumber class]] ? MAX(0.6, MIN(1.6, scaleValue.doubleValue)) : 1;
+    float opacity = [opacityValue isKindOfClass:[NSNumber class]] ? MAX(0.15, MIN(1, opacityValue.floatValue)) : 1;
+
+    NSArray<CALayer*>* all = @[_aButton, _bButton, _xButton, _yButton, _upButton, _downButton, _leftButton, _rightButton,
+                               _leftStickBackground, _leftStick, _rightStickBackground, _rightStick,
+                               _startButton, _selectButton, _l1Button, _l2Button, _l3Button, _r1Button, _r2Button, _r3Button];
+    for (CALayer* layer in all) {
+        layer.opacity = opacity;
+    }
+
+    if (scale == 1) {
+        return;
+    }
+    CGPoint own = CGPointMake(CGFLOAT_MAX, CGFLOAT_MAX);
+    [self scaleLayers:@[_aButton, _bButton, _xButton, _yButton] about:CGPointMake(BUTTON_CENTER_X, BUTTON_CENTER_Y) by:scale];
+    [self scaleLayers:@[_upButton, _downButton, _leftButton, _rightButton] about:CGPointMake(D_PAD_CENTER_X, D_PAD_CENTER_Y) by:scale];
+    [self scaleLayers:@[_leftStickBackground, _leftStick] about:CGPointMake(LS_CENTER_X, LS_CENTER_Y) by:scale];
+    [self scaleLayers:@[_rightStickBackground, _rightStick] about:CGPointMake(RS_CENTER_X, RS_CENTER_Y) by:scale];
+    [self scaleLayers:@[_startButton, _selectButton, _l1Button, _l2Button, _l3Button, _r1Button, _r2Button, _r3Button] about:own by:scale];
+    if (_leftStick.superlayer != nil || _rightStick.superlayer != nil) {
+        STICK_INNER_SIZE *= scale;
+        STICK_OUTER_SIZE *= scale;
     }
 }
 
@@ -242,6 +328,7 @@ static float L3_Y;
             break;
         case OnScreenControlsLevelSimple:
             [self setupSimpleControls];
+            [self applyCustomPositions];
             
             [self hideTriggers];
             [self hideL3R3];
@@ -249,9 +336,11 @@ static float L3_Y;
             [self hideSticks];
             [self drawStartSelect];
             [self drawButtons];
+            [self applyAppearance];
             break;
         case OnScreenControlsLevelFull:
             [self setupComplexControls];
+            [self applyCustomPositions];
             
             [self drawButtons];
             [self drawStartSelect];
@@ -259,6 +348,7 @@ static float L3_Y;
             [self drawTriggers];
             [self drawSticks];
             [self hideL3R3]; // Full controls don't need these they have the sticks
+            [self applyAppearance];
             break;
         default:
             Log(LOG_W, @"Unknown on-screen controls level: %d", (int)_level);
