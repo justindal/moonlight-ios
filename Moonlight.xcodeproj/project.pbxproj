@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D42A0158829DA7A0B3 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42828114736CC60CC /* OnboardingView.swift */; };
 		A1B2C3D46895419A36ADBA2B /* StreamOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D402BFA989B4BA3967 /* StreamOverlayView.swift */; };
 		A1B2C3D4E86D904A6D8B0C48 /* StreamSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D440A932BC23CC3BB6 /* StreamSession.swift */; };
 		A1B2C3D4D806EE2A40B5C428 /* PairingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4290774F9436BFA6F /* PairingViews.swift */; };
@@ -209,6 +210,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D42828114736CC60CC /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		A1B2C3D4C378BCAFEAAD8691 /* StreamOverlay.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StreamOverlay.h; sourceTree = "<group>"; };
 		A1B2C3D402BFA989B4BA3967 /* StreamOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamOverlayView.swift; sourceTree = "<group>"; };
 		A1B2C3D440A932BC23CC3BB6 /* StreamSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamSession.swift; sourceTree = "<group>"; };
@@ -429,6 +431,7 @@
 		A1B2C3D40000000000000100 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D42828114736CC60CC /* OnboardingView.swift */,
 				A1B2C3D402BFA989B4BA3967 /* StreamOverlayView.swift */,
 				A1B2C3D440A932BC23CC3BB6 /* StreamSession.swift */,
 				A1B2C3D4290774F9436BFA6F /* PairingViews.swift */,
@@ -999,6 +1002,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D42A0158829DA7A0B3 /* OnboardingView.swift in Sources */,
 				A1B2C3D46895419A36ADBA2B /* StreamOverlayView.swift in Sources */,
 				A1B2C3D4E86D904A6D8B0C48 /* StreamSession.swift in Sources */,
 				A1B2C3D4D806EE2A40B5C428 /* PairingViews.swift in Sources */,

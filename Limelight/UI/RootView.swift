@@ -39,9 +39,26 @@ final class AppRouter {
 
 /// The app's root: Home, Library and Settings, with the PCs in the sidebar on iPad.
 struct RootView: View {
-    @State private var hosts = HostStore()
+    @State private var hosts: HostStore
     @State private var settings = SettingsStore()
     @State private var router = AppRouter()
+    @State private var isOnboarding = false
+    @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
+
+    init() {
+        let hosts = HostStore()
+        if !UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") {
+            if hosts.hosts.isEmpty {
+                // Hold discovery until first run has explained the local network prompt
+                hosts.isDiscoveryAllowed = false
+                _isOnboarding = State(initialValue: true)
+            } else {
+                // Already set up before first run existed
+                UserDefaults.standard.set(true, forKey: "hasCompletedOnboarding")
+            }
+        }
+        _hosts = State(initialValue: hosts)
+    }
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -84,7 +101,8 @@ struct RootView: View {
                 .environment(hosts)
                 .environment(router)
         }
-        .sheet(item: $hosts.pairing) { _ in
+        // First run pairs from its own sheet
+        .sheet(item: isOnboarding ? .constant(nil) : $hosts.pairing) { _ in
             PairingSheet()
                 .environment(hosts)
         }
@@ -100,7 +118,17 @@ struct RootView: View {
             }
         }
         .animation(.spring(duration: 0.4), value: hosts.banner?.id)
+        .fullScreenCover(isPresented: $isOnboarding) {
+            OnboardingView {
+                hasCompletedOnboarding = true
+                hosts.isDiscoveryAllowed = true
+                hosts.startDiscovery()
+                isOnboarding = false
+            }
+            .environment(hosts)
+        }
         .onAppear {
+            HostStore.current = hosts
             hosts.profileName = { [settings] hostID in
                 settings.refresh()
                 return settings.host(withUUID: hostID).flatMap { settings.effectiveProfile(for: $0)?.name }

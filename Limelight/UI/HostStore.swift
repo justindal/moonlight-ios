@@ -106,8 +106,15 @@ final class HostStore: NSObject {
 
     // MARK: Lifecycle
 
+    /// The store the app's root view made, for Siri and Shortcuts actions.
+    static weak var current: HostStore?
+
+    /// False during first run until the user has read why Moonlight needs the local network,
+    /// since discovery is what makes iOS ask for that permission.
+    var isDiscoveryAllowed = true
+
     func startDiscovery() {
-        guard !isStreaming, !isDiscovering else { return }
+        guard isDiscoveryAllowed, !isStreaming, !isDiscovering else { return }
         discovery.resetDiscoveryState()
         discovery.startDiscovery()
         isDiscovering = true
