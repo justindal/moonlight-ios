@@ -148,6 +148,8 @@ struct RootView: View {
             openPendingShortcut()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIScene.didActivateNotification)) { _ in
+            // A Focus may have changed the stream profile while away
+            settings.refresh()
             hosts.startDiscovery()
             openPendingShortcut()
         }

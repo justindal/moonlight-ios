@@ -184,10 +184,17 @@ final class SettingsStore {
         update { settings.defaultProfile = profile }
     }
 
-    /// The profile a PC streams with: its own, or the default.
+    /// The profile a Focus filter picked for every PC, while that Focus is on.
+    var focusProfile: StreamProfile? {
+        _ = revision
+        guard let uuid = UserDefaults.standard.string(forKey: "focusProfileUUID") else { return nil }
+        return profiles.first { $0.uuid == uuid }
+    }
+
+    /// The profile a PC streams with: the Focus's, its own, or the default.
     func effectiveProfile(for host: Host) -> StreamProfile? {
         _ = revision
-        return host.streamProfile ?? defaultProfile
+        return focusProfile ?? host.streamProfile ?? defaultProfile
     }
 
     func host(withUUID uuid: String) -> Host? {

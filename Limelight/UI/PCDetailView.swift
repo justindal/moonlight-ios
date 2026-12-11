@@ -227,7 +227,11 @@ struct PCDetailView: View {
                     SettingsLabel("Stream Profile", systemImage: "bolt.fill")
                 }
             } footer: {
-                Text("Edit profiles in Settings.")
+                if let focus = settings.focusProfile {
+                    Text("Your Focus is streaming every PC with \(focus.name ?? ""). Edit profiles in Settings.")
+                } else {
+                    Text("Edit profiles in Settings.")
+                }
             }
         }
     }

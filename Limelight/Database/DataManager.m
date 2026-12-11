@@ -113,6 +113,10 @@
                 profile = managedHost.streamProfile;
             }
         }
+        StreamProfile* focusProfile = [self retrieveFocusProfile];
+        if (focusProfile != nil) {
+            profile = focusProfile;
+        }
         tempSettings = [[TemporarySettings alloc] initFromSettings:settings profile:profile];
     }];
     
@@ -123,6 +127,19 @@
     [_managedObjectContext performBlockAndWait:^{
         [self retrieveDefaultProfile:[self retrieveSettings]];
     }];
+}
+
+// The profile a Focus filter picked, which every PC uses while that Focus is on.
+// Only call from within performBlockAndWait!!!
+- (StreamProfile*) retrieveFocusProfile {
+    NSString* uuid = [[NSUserDefaults standardUserDefaults] stringForKey:@"focusProfileUUID"];
+    if (uuid.length == 0) {
+        return nil;
+    }
+    
+    NSFetchRequest* fetchRequest = [[NSFetchRequest alloc] initWithEntityName:@"StreamProfile"];
+    fetchRequest.predicate = [NSPredicate predicateWithFormat:@"uuid == %@", uuid];
+    return [[_managedObjectContext executeFetchRequest:fetchRequest error:nil] firstObject];
 }
 
 // Only call from within performBlockAndWait!!!
