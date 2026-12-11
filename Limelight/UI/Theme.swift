@@ -10,6 +10,8 @@ struct SettingsLabel: View {
     let title: Text
     let systemImage: String
     var subtitle: Text?
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 15
+    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
 
     init(_ title: LocalizedStringKey, systemImage: String) {
         self.title = Text(title)
@@ -36,9 +38,9 @@ struct SettingsLabel: View {
             }
         } icon: {
             Image(systemName: systemImage)
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: iconSize, weight: .medium))
                 .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
+                .frame(width: tileSize, height: tileSize)
                 .background(Color(white: 0.23), in: .rect(cornerRadius: 7, style: .continuous))
                 .accessibilityHidden(true)
         }

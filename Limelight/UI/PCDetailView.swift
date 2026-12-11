@@ -15,7 +15,10 @@ struct PCDetailView: View {
     #if os(tvOS)
     private let columns = [GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 48, alignment: .top)]
     #else
-    private let columns = [GridItem(.adaptive(minimum: 96, maximum: 150), spacing: 14, alignment: .top)]
+    @ScaledMetric private var tileWidth: CGFloat = 96
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: tileWidth, maximum: max(150, tileWidth * 1.6)), spacing: 14, alignment: .top)]
+    }
     #endif
 
     var body: some View {
@@ -133,10 +136,12 @@ struct PCDetailView: View {
                 .foregroundStyle(host.status == .online ? Color.moonlightAccent : .secondary)
                 .frame(width: 88, height: 88)
                 .background(.background.secondary, in: .rect(cornerRadius: 22, style: .continuous))
+                .accessibilityHidden(true)
 
             VStack(spacing: 4) {
                 Text(host.name)
                     .font(.title2.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
                 HostStatusLabel(host: host)
                 if let game = hosts.runningGame(on: hostID) {
                     Text("Playing \(game.name)")

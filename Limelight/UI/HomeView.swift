@@ -154,6 +154,7 @@ private struct NowPlayingCard: View {
                 .aspectRatio(3 / 4, contentMode: .fit)
                 .frame(width: 110)
                 .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Now Playing")
@@ -217,13 +218,23 @@ private struct HostCard: View {
     private static let padding: CGFloat = 14
     #endif
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Stacks the Wake button under the name at accessibility text sizes.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 14))
+    }
+
     var body: some View {
-        HStack(spacing: 14) {
+        layout {
             Image(systemName: "desktopcomputer")
                 .font(.title2)
                 .foregroundStyle(host.status == .online ? Color.moonlightAccent : .secondary)
                 .frame(width: Self.iconSize, height: Self.iconSize)
                 .background(.quaternary, in: .rect(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(host.name)
@@ -238,6 +249,7 @@ private struct HostCard: View {
                     }
                 }
             }
+            .accessibilityElement(children: .combine)
 
             Spacer(minLength: 0)
 
@@ -247,9 +259,12 @@ private struct HostCard: View {
                     .controlSize(.small)
             } else {
                 #if os(iOS)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
                 #endif
             }
         }

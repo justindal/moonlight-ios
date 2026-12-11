@@ -18,7 +18,10 @@ struct LibraryView: View {
     #if os(tvOS)
     private let columns = [GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 48, alignment: .top)]
     #else
-    private let columns = [GridItem(.adaptive(minimum: 104, maximum: 170), spacing: 16, alignment: .top)]
+    @ScaledMetric private var tileWidth: CGFloat = 104
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: tileWidth, maximum: max(170, tileWidth * 1.6)), spacing: 16, alignment: .top)]
+    }
     #endif
 
     var body: some View {

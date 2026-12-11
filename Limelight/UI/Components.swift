@@ -55,6 +55,7 @@ struct BoxArtView: View {
 struct GameTile: View {
     let game: GameItem
     var showsHost = true
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -68,7 +69,6 @@ struct GameTile: View {
                             .padding(6)
                             .background(Color.moonlightAccent, in: .circle)
                             .padding(6)
-                            .accessibilityLabel("Running")
                     }
                 }
                 .opacity(game.isHidden ? 0.4 : 1)
@@ -76,7 +76,7 @@ struct GameTile: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(game.name)
                     .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                 if showsHost {
                     Text(game.hostName)
                         .font(.caption)
@@ -86,6 +86,18 @@ struct GameTile: View {
             }
         }
         .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(game.name)
+        .accessibilityValue(accessibilityValue)
+    }
+
+    /// The PC, then whether it's running or hidden, read after the name.
+    private var accessibilityValue: String {
+        var parts: [String] = []
+        if showsHost { parts.append(game.hostName) }
+        if game.isRunning { parts.append(String(localized: "Running")) }
+        if game.isHidden { parts.append(String(localized: "Hidden")) }
+        return parts.formatted(.list(type: .and, width: .narrow))
     }
 }
 
@@ -98,10 +110,12 @@ struct HostStatusLabel: View {
             Circle()
                 .fill(color)
                 .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
             Text(text)
         }
         .font(.caption)
         .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
     }
 
     private var text: LocalizedStringKey {

@@ -169,15 +169,8 @@ struct PairingSheet: View {
             Text("Enter this PIN on your PC")
                 .font(.headline)
 
-            HStack(spacing: 10) {
-                ForEach(Array(pin.enumerated()), id: \.offset) { _, digit in
-                    Text(String(digit))
-                        .font(.system(size: 40, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .frame(width: 56, height: 72)
-                        .background(.background.secondary, in: .rect(cornerRadius: 14, style: .continuous))
-                }
-            }
+            PINDigits(pin: pin)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("PIN \(pin.map(String.init).joined(separator: " "))")
 
@@ -207,6 +200,7 @@ struct PairingSheet: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 56))
                 .foregroundStyle(.green)
+                .accessibilityHidden(true)
             Text("Paired")
                 .font(.title2.weight(.bold))
             Text("Your games will show up in a moment.")
@@ -218,6 +212,7 @@ struct PairingSheet: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 48))
                 .foregroundStyle(.orange)
+                .accessibilityHidden(true)
             Text("Pairing Failed")
                 .font(.title2.weight(.bold))
             Text(message)
@@ -228,6 +223,25 @@ struct PairingSheet: View {
             }
             .prominentButtonStyle()
             Spacer()
+        }
+    }
+}
+
+/// The PIN in big boxes that grow with the text size.
+private struct PINDigits: View {
+    let pin: String
+    @ScaledMetric(relativeTo: .largeTitle) private var width: CGFloat = 56
+    @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 72
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(Array(pin.enumerated()), id: \.offset) { _, digit in
+                Text(String(digit))
+                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
+                    .monospacedDigit()
+                    .frame(width: width, height: height)
+                    .background(.background.secondary, in: .rect(cornerRadius: 14, style: .continuous))
+            }
         }
     }
 }
