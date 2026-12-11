@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D41EC90DBAD0403A90 /* GameIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D49E103B16889EBAFA /* GameIntents.swift */; };
+		A1B2C3D440776EFA9368416D /* GameIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D49E103B16889EBAFA /* GameIntents.swift */; };
+		A1B2C3D48D2A69E40829A7E3 /* GameIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D49E103B16889EBAFA /* GameIntents.swift */; };
 		A1B2C3D492167EB8CF71BA5A /* InputPreferences.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4425F6E5430AC77EA /* InputPreferences.m */; };
 		A1B2C3D429741911B0EE9018 /* InputPreferences.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4425F6E5430AC77EA /* InputPreferences.m */; };
 		A1B2C3D4EBAF1E30FBB9A69B /* ControllerButtonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4F4CAB4F130660057 /* ControllerButtonsView.swift */; };
@@ -254,6 +257,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D49E103B16889EBAFA /* GameIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameIntents.swift; sourceTree = "<group>"; };
 		A1B2C3D4425F6E5430AC77EA /* InputPreferences.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = InputPreferences.m; sourceTree = "<group>"; };
 		A1B2C3D46C4F9CBB6BC74C01 /* InputPreferences.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = InputPreferences.h; sourceTree = "<group>"; };
 		A1B2C3D4F4CAB4F130660057 /* ControllerButtonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerButtonsView.swift; sourceTree = "<group>"; };
@@ -502,6 +506,7 @@
 		A1B2C3D40000000000000100 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D49E103B16889EBAFA /* GameIntents.swift */,
 				A1B2C3D4F4CAB4F130660057 /* ControllerButtonsView.swift */,
 				A1B2C3D43529C509FE1E868A /* WidgetSnapshot.swift */,
 				A1B2C3D43982AA5E4EE9015C /* Intents.swift */,
@@ -1056,6 +1061,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D41EC90DBAD0403A90 /* GameIntents.swift in Sources */,
 				A1B2C3D4ED442F3096DA8C5D /* WidgetSnapshot.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1064,6 +1070,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D440776EFA9368416D /* GameIntents.swift in Sources */,
 				A1B2C3D492167EB8CF71BA5A /* InputPreferences.m in Sources */,
 				A1B2C3D4EBAF1E30FBB9A69B /* ControllerButtonsView.swift in Sources */,
 				A1B2C3D4872B96F187783C02 /* MetalVideoPresenter.m in Sources */,
@@ -1134,6 +1141,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D48D2A69E40829A7E3 /* GameIntents.swift in Sources */,
 				A1B2C3D429741911B0EE9018 /* InputPreferences.m in Sources */,
 				A1B2C3D42DE3C3A3E3AAF213 /* ControllerButtonsView.swift in Sources */,
 				A1B2C3D41D195AF03BEA91AF /* ExternalDisplay.m in Sources */,

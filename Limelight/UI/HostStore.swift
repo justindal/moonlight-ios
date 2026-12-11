@@ -271,10 +271,14 @@ final class HostStore: NSObject {
                 hasArt = (try? data.write(to: target, options: .atomic)) != nil
             }
             return WidgetSnapshot.Game(id: game.id, name: game.name, pcName: game.hostName, artFile: hasArt ? file : nil)
-        })
-        guard snapshot.games != WidgetSnapshot.load()?.games else { return }
+        }, catalog: visible
+            .filter { host($0.hostID)?.isPaired == true }
+            .map { WidgetSnapshot.Game(id: $0.id, name: $0.name, pcName: $0.hostName, artFile: nil) })
+        let saved = WidgetSnapshot.load()
+        guard snapshot.games != saved?.games || snapshot.catalog != saved?.catalog else { return }
         snapshot.save()
         WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
         #endif
     }
 

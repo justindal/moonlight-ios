@@ -12,6 +12,8 @@ struct WidgetSnapshot: Codable {
     }
 
     var games: [Game]
+    /// Every visible game on a paired PC, to pick from when setting up the Control Center control.
+    var catalog: [Game]?
 
     static let appGroup = "group.com.moonlight-stream.Moonlight"
     static let urlScheme = "moonlight"

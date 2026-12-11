@@ -10,7 +10,7 @@ struct RecentGamesWidget: Widget {
         }
         .configurationDisplayName("Recent Games")
         .description("Jump back into the games you played last.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
 }
@@ -47,6 +47,17 @@ struct RecentGamesView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
+        switch family {
+        case .accessoryCircular, .accessoryRectangular, .accessoryInline:
+            LockScreenGame(game: entry.games.first, family: family)
+                .widgetURL(entry.games.first.map { WidgetSnapshot.playURL(gameID: $0.id) })
+        default:
+            homeScreen
+        }
+    }
+
+    @ViewBuilder
+    private var homeScreen: some View {
         if entry.games.isEmpty {
             empty
         } else if family == .systemSmall, let game = entry.games.first {
@@ -98,6 +109,55 @@ struct RecentGamesView: View {
             }
         }
         .padding(14)
+    }
+}
+
+/// The last game played, on the Lock Screen. Tapping it plays the game.
+private struct LockScreenGame: View {
+    let game: WidgetSnapshot.Game?
+    let family: WidgetFamily
+
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                Image(systemName: game == nil ? "moon.stars.fill" : "play.fill")
+                    .font(.title2)
+                    .widgetAccentable()
+            }
+            .accessibilityLabel(game.map { Text("Play \($0.name)") } ?? Text("Moonlight"))
+        case .accessoryInline:
+            if let game {
+                Label(game.name, systemImage: "gamecontroller.fill")
+            } else {
+                Label("Moonlight", systemImage: "moon.stars.fill")
+            }
+        default:
+            HStack(spacing: 8) {
+                if let url = WidgetSnapshot.artURL(game?.artFile), let image = UIImage(contentsOfFile: url.path) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .widgetAccentedRenderingMode(.desaturated)
+                        .scaledToFill()
+                        .frame(width: 38, height: 50)
+                        .clipShape(.rect(cornerRadius: 6, style: .continuous))
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Label("Last Played", systemImage: "gamecontroller.fill")
+                        .font(.caption2.weight(.semibold))
+                        .widgetAccentable()
+                    Text(game?.name ?? String(localized: "No Games Yet"))
+                        .font(.headline)
+                        .lineLimit(1)
+                    Text(game?.pcName ?? String(localized: "Pair a PC in Moonlight"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 }
 
