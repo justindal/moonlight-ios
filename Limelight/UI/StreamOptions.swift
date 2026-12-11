@@ -163,3 +163,44 @@ enum Bitrate {
         (Double(kbps) / 1000).formatted(.number.precision(.fractionLength(0...1)))
     }
 }
+
+/// The current audio output, for saying what a profile's channel setting will sound like.
+@Observable
+final class AudioRoute {
+    private(set) var outputName = ""
+    private(set) var maxChannels = 2
+    private(set) var isSpatial = false
+
+    @ObservationIgnored private var observer: NSObjectProtocol?
+
+    init() {
+        try? AVAudioSession.sharedInstance().setSupportsMultichannelContent(true)
+        update()
+        observer = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.update()
+        }
+    }
+
+    deinit {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    private func update() {
+        let session = AVAudioSession.sharedInstance()
+        outputName = session.currentRoute.outputs.first?.portName ?? ""
+        maxChannels = session.maximumOutputNumberOfChannels
+        isSpatial = SpatialAudioRenderer.isSpatialAudioActive()
+    }
+
+    /// What a profile set to `channels` will play on this output, or nil for stereo.
+    func summary(for channels: AudioChannels) -> String? {
+        guard channels != .stereo, !outputName.isEmpty else { return nil }
+        if isSpatial {
+            return String(localized: "Plays as Spatial Audio on \(outputName).")
+        }
+        if maxChannels >= Int(channels.rawValue) {
+            return String(localized: "Plays in \(channels.title) on \(outputName).")
+        }
+        return String(localized: "\(outputName) plays stereo, so \(channels.title) is mixed down. Headphones with Spatial Audio, like AirPods Pro, play it as surround.")
+    }
+}

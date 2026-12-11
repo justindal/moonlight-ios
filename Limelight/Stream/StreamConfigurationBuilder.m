@@ -6,6 +6,7 @@
 //
 
 #import "StreamConfigurationBuilder.h"
+#import "SpatialAudioRenderer.h"
 #import "DataManager.h"
 #import "TemporarySettings.h"
 #import "ControllerSupport.h"
@@ -80,10 +81,12 @@
     config.gamepadMask = [ControllerSupport getConnectedGamepadMask:config];
     
     // Probe for supported channel configurations
-    int physicalOutputChannels = (int)[AVAudioSession sharedInstance].maximumOutputNumberOfChannels;
-    Log(LOG_I, @"Audio device supports %d channels", physicalOutputChannels);
+    [[AVAudioSession sharedInstance] setSupportsMultichannelContent:YES error:nil];
+    Log(LOG_I, @"Audio device supports %d channels, Spatial Audio %@",
+        (int)[AVAudioSession sharedInstance].maximumOutputNumberOfChannels,
+        [SpatialAudioRenderer isSpatialAudioActive] ? @"on" : @"off");
     
-    int numberOfChannels = MIN([streamSettings.audioConfig intValue], physicalOutputChannels);
+    int numberOfChannels = [SpatialAudioRenderer playableChannelsForRequested:[streamSettings.audioConfig intValue]];
     Log(LOG_I, @"Selected number of audio channels %d", numberOfChannels);
     if (numberOfChannels >= 8) {
         config.audioConfiguration = AUDIO_CONFIGURATION_71_SURROUND;

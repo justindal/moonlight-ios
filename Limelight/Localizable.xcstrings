@@ -13,6 +13,16 @@
     "%@ megabits per second" : {
 
     },
+    "%@ plays stereo, so %@ is mixed down. Headphones with Spatial Audio, like AirPods Pro, play it as surround." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ plays stereo, so %2$@ is mixed down. Headphones with Spatial Audio, like AirPods Pro, play it as surround."
+          }
+        }
+      }
+    },
     "%d fps" : {
 
     },
@@ -586,6 +596,19 @@
     },
     "Playing %@" : {
 
+    },
+    "Plays as Spatial Audio on %@." : {
+
+    },
+    "Plays in %@ on %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Plays in %1$@ on %2$@."
+          }
+        }
+      }
     },
     "Poor connection to the PC" : {
 

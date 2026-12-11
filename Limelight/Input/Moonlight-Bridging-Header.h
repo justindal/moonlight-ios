@@ -23,3 +23,4 @@
 #import "StreamConfigurationBuilder.h"
 #import "StreamOverlay.h"
 #import "MoonlightNetworkTest.h"
+#import "SpatialAudioRenderer.h"

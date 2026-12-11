@@ -8,6 +8,7 @@
 
 #import "Connection.h"
 #import "Utils.h"
+#import "SpatialAudioRenderer.h"
 
 #import <VideoToolbox/VideoToolbox.h>
 
@@ -44,6 +45,8 @@ static SDL_AudioStream* audioStream;
 static OPUS_MULTISTREAM_CONFIGURATION audioConfig;
 static void* audioBuffer;
 static int audioFrameSize;
+// Used instead of SDL for surround on headphones with Spatial Audio
+static SpatialAudioRenderer* spatialRenderer;
 
 static VideoDecoderRenderer* renderer;
 
@@ -237,16 +240,25 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
     snprintf(samplesPerFrame, sizeof(samplesPerFrame), "%d", opusConfig->samplesPerFrame);
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, samplesPerFrame);
         
-    SDL_zero(want);
-    want.freq = opusConfig->sampleRate;
-    want.format = SDL_AUDIO_S16;
-    want.channels = opusConfig->channelCount;
+    // Let the system spatialize 5.1 and 7.1 on headphones
+    [[AVAudioSession sharedInstance] setSupportsMultichannelContent:YES error:nil];
+    if (opusConfig->channelCount > 2 && [SpatialAudioRenderer isSpatialAudioActive]) {
+        spatialRenderer = [[SpatialAudioRenderer alloc] initWithSampleRate:opusConfig->sampleRate channels:opusConfig->channelCount];
+        Log(LOG_I, @"Spatial Audio renderer %@", spatialRenderer != nil ? @"started" : @"unavailable");
+    }
 
-    audioStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, NULL, NULL);
-    if (audioStream == NULL) {
-        Log(LOG_E, @"Failed to open audio device: %s\n", SDL_GetError());
-        ArCleanup();
-        return -1;
+    if (spatialRenderer == nil) {
+        SDL_zero(want);
+        want.freq = opusConfig->sampleRate;
+        want.format = SDL_AUDIO_S16;
+        want.channels = opusConfig->channelCount;
+
+        audioStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, NULL, NULL);
+        if (audioStream == NULL) {
+            Log(LOG_E, @"Failed to open audio device: %s\n", SDL_GetError());
+            ArCleanup();
+            return -1;
+        }
     }
     
     audioConfig = *opusConfig;
@@ -271,7 +283,7 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
     }
     
     // Start playback
-    if (!SDL_ResumeAudioStreamDevice(audioStream)) {
+    if (audioStream != NULL && !SDL_ResumeAudioStreamDevice(audioStream)) {
         Log(LOG_E, @"Failed to resume audio device: %s\n", SDL_GetError());
         ArCleanup();
         return -1;
@@ -285,6 +297,9 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
 
 void ArCleanup(void)
 {
+    [spatialRenderer stop];
+    spatialRenderer = nil;
+
     if (opusDecoder != NULL) {
         opus_multistream_decoder_destroy(opusDecoder);
         opusDecoder = NULL;
@@ -315,7 +330,10 @@ void ArDecodeAndPlaySample(char* sampleData, int sampleLength)
     
     decodeLen = opus_multistream_decode(opusDecoder, (unsigned char *)sampleData, sampleLength,
                                         (short*)audioBuffer, audioConfig.samplesPerFrame, 0);
-    if (decodeLen > 0) {
+    if (decodeLen > 0 && spatialRenderer != nil) {
+        [spatialRenderer enqueueSamples:(const short*)audioBuffer frames:decodeLen];
+    }
+    else if (decodeLen > 0) {
         // Provide backpressure on the queue to ensure too many frames don't build up
         // in SDL's audio queue.
         while (SDL_GetAudioStreamQueued(audioStream) / audioFrameSize > 10) {

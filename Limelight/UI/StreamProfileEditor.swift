@@ -12,6 +12,7 @@ struct StreamProfileEditor: View {
     @State private var customFrameRate = 60
     @State private var showsCustomFrameRate = false
     @State private var confirmingDelete = false
+    @State private var audioRoute = AudioRoute()
 
     var body: some View {
         Form {
@@ -306,7 +307,7 @@ struct StreamProfileEditor: View {
     }
 
     private var audioSection: some View {
-        Section("Audio") {
+        Section {
             Picker("Channels", selection: channels) {
                 ForEach(AudioChannels.allCases) { option in
                     Text(option.title).tag(option)
@@ -314,6 +315,12 @@ struct StreamProfileEditor: View {
             }
             .pickerStyle(.navigationLink)
             Toggle("Play Audio on PC", isOn: $profile.playAudioOnPC)
+        } header: {
+            Text("Audio")
+        } footer: {
+            if let summary = audioRoute.summary(for: channels.wrappedValue) {
+                Text(summary)
+            }
         }
     }
 
