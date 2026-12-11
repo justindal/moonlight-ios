@@ -254,8 +254,27 @@ final class HostStore: NSObject {
 
     // MARK: Widgets
 
+    @ObservationIgnored private var artRefreshTask: Task<Void, Never>?
+
+    /// New box art: drops the widget's old copy, then refreshes the widgets and Spotlight once the burst of downloads settles.
+    private func artArrived(for gameID: String) {
+        #if os(iOS)
+        if let container = WidgetSnapshot.containerURL {
+            let file = "art-\(gameID.replacingOccurrences(of: "/", with: "-")).jpg"
+            try? FileManager.default.removeItem(at: container.appendingPathComponent(file))
+        }
+        artRefreshTask?.cancel()
+        artRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, let self else { return }
+            updateWidgets(force: true)
+            GameEntity.updateSpotlight()
+        }
+        #endif
+    }
+
     /// Writes the most recent games, or the first few when none were played, for the widget.
-    func updateWidgets() {
+    func updateWidgets(force: Bool = false) {
         #if os(iOS)
         guard let container = WidgetSnapshot.containerURL else { return }
         let visible = games.filter { !$0.isHidden }
@@ -275,7 +294,7 @@ final class HostStore: NSObject {
             .filter { host($0.hostID)?.isPaired == true }
             .map { WidgetSnapshot.Game(id: $0.id, name: $0.name, pcName: $0.hostName, artFile: nil) })
         let saved = WidgetSnapshot.load()
-        guard snapshot.games != saved?.games || snapshot.catalog != saved?.catalog else { return }
+        guard force || snapshot.games != saved?.games || snapshot.catalog != saved?.catalog else { return }
         snapshot.save()
         WidgetCenter.shared.reloadAllTimelines()
         ControlCenter.shared.reloadAllControls()
@@ -643,6 +662,7 @@ extension HostStore: AppAssetCallback {
         let id = "\(hostID)/\(appID)"
         DispatchQueue.main.async {
             self.artRevision[id, default: 0] += 1
+            self.artArrived(for: id)
         }
     }
 }
