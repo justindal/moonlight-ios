@@ -16,6 +16,16 @@
     "%@ megabits per second" : {
 
     },
+    "%@ played smoothly · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ played smoothly · %2$@"
+          }
+        }
+      }
+    },
     "%@ plays stereo, so %@ is mixed down. Headphones with Spatial Audio, like AirPods Pro, play it as surround." : {
       "localizations" : {
         "en" : {
@@ -62,6 +72,7 @@
 
     },
     "%lld games" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -82,6 +93,9 @@
           }
         }
       }
+    },
+    "+%lld" : {
+
     },
     "4:4:4 Color" : {
 
@@ -131,6 +145,9 @@
     "Advanced" : {
 
     },
+    "All %lld games" : {
+
+    },
     "All PCs" : {
 
     },
@@ -150,6 +167,9 @@
 
     },
     "Applies to mice, trackpads and two-finger scrolling on the screen." : {
+
+    },
+    "Asleep" : {
 
     },
     "Audio" : {
@@ -611,6 +631,9 @@
     "Online" : {
 
     },
+    "Online · %lld games" : {
+
+    },
     "Opacity" : {
 
     },
@@ -763,6 +786,9 @@
 
     },
     "RB" : {
+
+    },
+    "Ready to Pair" : {
 
     },
     "Recently Added" : {

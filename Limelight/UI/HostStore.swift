@@ -136,6 +136,40 @@ final class HostStore: NSObject {
         assets = AppAssetManager(callback: self)
         discovery = DiscoveryManager(hosts: saved, andCallback: self)
         publish()
+        loadSamplesIfAsked()
+    }
+
+    // MARK: Sample data
+
+    @ObservationIgnored private var showsSamples = false
+
+    /// Debug builds launched with `-MoonlightSampleData YES` show made-up PCs and games, for checking layouts without a paired PC.
+    private func loadSamplesIfAsked() {
+        guard _isDebugAssertConfiguration(), UserDefaults.standard.bool(forKey: "MoonlightSampleData") else { return }
+        showsSamples = true
+        func host(_ id: String, _ name: String, _ status: HostItem.Status, paired: Bool = true, running: String? = nil, games: Int) -> HostItem {
+            HostItem(id: id, name: name, status: status, isPaired: paired, runningAppID: running, localAddress: "192.168.1.20",
+                     externalAddress: nil, ipv6Address: nil, activeAddress: "192.168.1.20", mac: "aa:bb:cc:dd:ee:ff",
+                     httpsPort: 47984, isNvidia: false, codecSupport: 0, gameCount: games)
+        }
+        hosts = [
+            host("desk", "Desktop", .online, running: "2", games: 9),
+            host("den", "Living Room PC", .online, games: 6),
+            host("lan", "LAN Box", .offline, games: 3),
+            host("new", "Office PC", .online, paired: false, games: 0),
+        ]
+        let names = ["desk": ["Steam Big Picture", "Elden Ring", "Cyberpunk 2077", "Forza Horizon 5", "Hades II", "Balatro", "Desktop", "Hollow Knight", "Celeste"],
+                     "den": ["Rocket League", "It Takes Two", "Overcooked! 2", "Desktop", "Steam Big Picture", "Stardew Valley"],
+                     "lan": ["Counter-Strike 2", "Dota 2", "Desktop"]]
+        games = names.flatMap { hostID, list in
+            list.enumerated().map { index, name in
+                GameItem(id: "\(hostID)/\(index + 1)", appID: "\(index + 1)", hostID: hostID, hostName: hosts.first { $0.id == hostID }!.name,
+                         name: name, isHidden: false, isRunning: hostID == "desk" && index == 1, isFavorite: false)
+            }
+        }
+        StreamReport(date: .now.addingTimeInterval(-7200), gameName: "Cyberpunk 2077", duration: 5400, poorDuration: 0, poorCount: 0, cause: nil).save(hostID: "desk")
+        StreamReport(date: .now.addingTimeInterval(-3 * 86400), gameName: "Rocket League", duration: 1800, poorDuration: 120, poorCount: 4, cause: 0).save(hostID: "den")
+        recents = ["desk/3": .now.addingTimeInterval(-7200), "desk/5": .now.addingTimeInterval(-86400), "den/1": .now.addingTimeInterval(-3 * 86400), "lan/1": .now.addingTimeInterval(-9 * 86400)]
     }
 
     // MARK: Lifecycle
@@ -251,6 +285,7 @@ final class HostStore: NSObject {
     // MARK: Publishing snapshots
 
     private func publish() {
+        if showsSamples { return }
         let sorted = temporaryHosts.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
         let newHosts = sorted.map { host in

@@ -6,7 +6,7 @@ struct SettingsView: View {
     @State private var path: [NSManagedObjectID] = []
     /// False when shown as a tab rather than a sheet.
     private let showsDoneButton: Bool
-    @AppStorage(StartScreen.storageKey) private var startScreen = StartScreen.games.rawValue
+    @AppStorage(StartScreen.storageKey) private var startScreen = StartScreen.defaultValue.rawValue
     @AppStorage(TapAction.storageKey) private var tapAction = TapAction.plays
     @Environment(\.scenePhase) private var scenePhase
 

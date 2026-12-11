@@ -7,6 +7,8 @@ enum StartScreen: Int, CaseIterable, Identifiable {
     case games = 0, computers = 1
 
     static let storageKey = "startScreen"
+    /// PCs come first until someone picks otherwise.
+    static let defaultValue = StartScreen.computers
 
     var id: Int { rawValue }
 
