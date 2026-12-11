@@ -10,17 +10,48 @@
 #import "TemporaryHost.h"
 
 #include <arpa/inet.h>
+#include <dns_sd.h>
+#include <Network/Network.h>
 
 #include <Limelight.h>
 
+// One Bonjour service being resolved to its host name and addresses
+@interface MDNSResolution : NSObject
+@property (nonatomic, copy) NSString* name;
+@property (nonatomic) DNSServiceRef resolveRef;
+@property (nonatomic) DNSServiceRef addressRef;
+@property (nonatomic) uint16_t port;
+@property (nonatomic, copy) NSString* hostName;
+@property (nonatomic, strong) NSMutableArray<NSData*>* addresses;
+@property (nonatomic) BOOL finishPending;
+@property (nonatomic, weak) MDNSManager* manager;
+@end
+
+@implementation MDNSResolution
+
+- (void)cancel {
+    if (_resolveRef != NULL) {
+        DNSServiceRefDeallocate(_resolveRef);
+        _resolveRef = NULL;
+    }
+    if (_addressRef != NULL) {
+        DNSServiceRefDeallocate(_addressRef);
+        _addressRef = NULL;
+    }
+}
+
+@end
+
 @implementation MDNSManager {
-    NSNetServiceBrowser* mDNSBrowser;
-    NSMutableArray* services;
+    nw_browser_t browser;
+    // Services found, by name, so each is resolved once
+    NSMutableSet<NSString*>* services;
+    NSMutableDictionary<NSString*, MDNSResolution*>* resolutions;
     BOOL scanActive;
     BOOL timerPending;
 }
 
-static NSString* NV_SERVICE_TYPE = @"_nvstream._tcp";
+static const char* NV_SERVICE_TYPE = "_nvstream._tcp";
 
 - (id) initWithCallback:(id<MDNSCallback>)callback {
     self = [super init];
@@ -28,11 +59,8 @@ static NSString* NV_SERVICE_TYPE = @"_nvstream._tcp";
     self.callback = callback;
     
     scanActive = FALSE;
-    
-    mDNSBrowser = [[NSNetServiceBrowser alloc] init];
-    [mDNSBrowser setDelegate:self];
-    
-    services = [[NSMutableArray alloc] init];
+    services = [[NSMutableSet alloc] init];
+    resolutions = [[NSMutableDictionary alloc] init];
     
     return self;
 }
@@ -49,7 +77,7 @@ static NSString* NV_SERVICE_TYPE = @"_nvstream._tcp";
         timerPending = TRUE;
 
         // Just invoke the timer callback to save a little code
-        [self startSearchTimerCallback:nil];
+        [self restartSearch];
     }
 }
 
@@ -60,7 +88,18 @@ static NSString* NV_SERVICE_TYPE = @"_nvstream._tcp";
     
     Log(LOG_I, @"Stopping mDNS discovery");
     scanActive = FALSE;
-    [mDNSBrowser stop];
+    [self stopBrowser];
+    for (MDNSResolution* resolution in resolutions.allValues) {
+        [resolution cancel];
+    }
+    [resolutions removeAllObjects];
+}
+
+- (void) dealloc {
+    [self stopBrowser];
+    for (MDNSResolution* resolution in resolutions.allValues) {
+        [resolution cancel];
+    }
 }
 
 - (void) forgetHosts {
@@ -172,12 +211,11 @@ static NSString* NV_SERVICE_TYPE = @"_nvstream._tcp";
     return nil;
 }
 
-- (void)netServiceDidResolveAddress:(NSNetService *)service {
+- (void)resolvedHostName:(NSString*)hostName addresses:(NSArray<NSData*>*)addresses {
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        NSArray<NSData*>* addresses = [service addresses];
         
         for (NSData* addrData in addresses) {
-            Log(LOG_I, @"Resolved address: %@ -> %@", [service hostName], [MDNSManager sockAddrToString: addrData]);
+            Log(LOG_I, @"Resolved address: %@ -> %@", hostName, [MDNSManager sockAddrToString: addrData]);
         }
         
         TemporaryHost* host = [[TemporaryHost alloc] init];
@@ -201,7 +239,7 @@ static NSString* NV_SERVICE_TYPE = @"_nvstream._tcp";
                     char addrStr[INET_ADDRSTRLEN];
                     inet_ntop(AF_INET, &wanAddr, addrStr, sizeof(addrStr));
                     host.externalAddress = [NSString stringWithFormat: @"%s", addrStr];
-                    Log(LOG_I, @"External IPv4 address (STUN): %@ -> %@", [service hostName], host.externalAddress);
+                    Log(LOG_I, @"External IPv4 address (STUN): %@ -> %@", hostName, host.externalAddress);
                 }
                 else {
                     Log(LOG_E, @"STUN failed to get WAN address: %d", err);
@@ -209,7 +247,7 @@ static NSString* NV_SERVICE_TYPE = @"_nvstream._tcp";
             }
             
             host.localAddress = [MDNSManager sockAddrToString:addrData];
-            Log(LOG_I, @"Local address chosen: %@ -> %@", [service hostName], host.localAddress);
+            Log(LOG_I, @"Local address chosen: %@ -> %@", hostName, host.localAddress);
             break;
         }
         
@@ -218,55 +256,31 @@ static NSString* NV_SERVICE_TYPE = @"_nvstream._tcp";
             for (NSData* addrData in addresses) {
                 if ([MDNSManager isLocalIpv6Address:addrData]) {
                     host.localAddress = [MDNSManager sockAddrToString:addrData];
-                    Log(LOG_I, @"Local address chosen: %@ -> %@", [service hostName], host.localAddress);
+                    Log(LOG_I, @"Local address chosen: %@ -> %@", hostName, host.localAddress);
                     break;
                 }
             }
         }
         
         host.ipv6Address = [MDNSManager getBestIpv6Address:addresses];
-        Log(LOG_I, @"IPv6 address chosen: %@ -> %@", [service hostName], host.ipv6Address);
+        Log(LOG_I, @"IPv6 address chosen: %@ -> %@", hostName, host.ipv6Address);
         
         host.activeAddress = host.localAddress;
-        host.name = service.hostName;
+        host.name = hostName;
         [self.callback updateHost:host];
     });
 }
 
-- (void)netService:(NSNetService *)sender didNotResolve:(NSDictionary *)errorDict {
-    Log(LOG_W, @"Did not resolve address for: %@\n%@", sender, [errorDict description]);
-    
-    // Schedule a retry in 2 seconds
-    [NSTimer scheduledTimerWithTimeInterval:2.0
-                                     target:self
-                                   selector:@selector(retryResolveTimerCallback:)
-                                   userInfo:sender
-                                    repeats:NO];
-}
+#pragma mark - Browsing
 
-- (void)netServiceBrowser:(NSNetServiceBrowser *)aNetServiceBrowser didFindService:(NSNetService *)aNetService moreComing:(BOOL)moreComing {
-    Log(LOG_D, @"Found service: %@", aNetService);
-    
-    if (![services containsObject:aNetService]) {
-        Log(LOG_I, @"Found new host: %@", aNetService.name);
-        [aNetService setDelegate:self];
-        [aNetService resolveWithTimeout:5];
-        [services addObject:aNetService];
+- (void)stopBrowser {
+    if (browser != nil) {
+        nw_browser_cancel(browser);
+        browser = nil;
     }
 }
 
-- (void)netServiceBrowser:(NSNetServiceBrowser *)aNetServiceBrowser didRemoveService:(NSNetService *)aNetService moreComing:(BOOL)moreComing {
-    Log(LOG_I, @"Removing service: %@", aNetService);
-    [services removeObject:aNetService];
-}
-
-- (void)netServiceBrowser:(NSNetServiceBrowser *)aNetServiceBrowser didNotSearch:(NSDictionary *)errorDict {
-    Log(LOG_W, @"Did not perform search: \n%@", [errorDict description]);
-    
-    // We'll schedule a retry in startSearchTimerCallback
-}
-
-- (void)startSearchTimerCallback:(NSTimer *)timer {
+- (void)restartSearch {
     // Check if we've been stopped since this was queued
     if (!scanActive) {
         timerPending = FALSE;
@@ -274,33 +288,176 @@ static NSString* NV_SERVICE_TYPE = @"_nvstream._tcp";
     }
     
     Log(LOG_D, @"Restarting mDNS search");
-    [mDNSBrowser stop];
-    [mDNSBrowser searchForServicesOfType:NV_SERVICE_TYPE inDomain:@""];
+    [self stopBrowser];
+    
+    nw_browse_descriptor_t descriptor = nw_browse_descriptor_create_bonjour_service(NV_SERVICE_TYPE, "local.");
+    nw_parameters_t parameters = nw_parameters_create();
+    browser = nw_browser_create(descriptor, parameters);
+    nw_browser_set_queue(browser, dispatch_get_main_queue());
+    
+    __weak MDNSManager* weakSelf = self;
+    nw_browser_t thisBrowser = browser;
+    nw_browser_set_state_changed_handler(browser, ^(nw_browser_state_t state, nw_error_t error) {
+        if (state == nw_browser_state_failed) {
+            // We'll retry on the next restart
+            Log(LOG_W, @"Did not perform search: %@", error);
+        }
+    });
+    nw_browser_set_browse_results_changed_handler(browser, ^(nw_browse_result_t oldResult, nw_browse_result_t newResult, bool batchComplete) {
+        MDNSManager* strongSelf = weakSelf;
+        if (strongSelf == nil || strongSelf->browser != thisBrowser) {
+            return;
+        }
+        nw_browse_result_change_t change = nw_browse_result_get_changes(oldResult, newResult);
+        if (change & nw_browse_result_change_result_added) {
+            [strongSelf foundResult:newResult];
+        }
+        else if (change & nw_browse_result_change_result_removed) {
+            [strongSelf lostResult:oldResult];
+        }
+    });
+    nw_browser_start(browser);
     
     // Search again in 5 seconds. We need to do this because
     // we want more aggressive querying than Bonjour will normally
     // do for when we're at the hosts screen. This also covers scenarios
     // where discovery didn't work, like if WiFi was disabled.
-    [NSTimer scheduledTimerWithTimeInterval:5.0
-                                     target:self
-                                   selector:@selector(startSearchTimerCallback:)
-                                   userInfo:nil
-                                    repeats:NO];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        [weakSelf restartSearch];
+    });
 }
 
-- (void)retryResolveTimerCallback:(NSTimer *)timer {
-    // Check if we've been stopped since this was queued
-    if (!scanActive) {
+static NSString* serviceName(nw_browse_result_t result) {
+    nw_endpoint_t endpoint = nw_browse_result_copy_endpoint(result);
+    if (endpoint == nil || nw_endpoint_get_type(endpoint) != nw_endpoint_type_bonjour_service) {
+        return nil;
+    }
+    const char* name = nw_endpoint_get_bonjour_service_name(endpoint);
+    return name != NULL ? [NSString stringWithUTF8String:name] : nil;
+}
+
+- (void)foundResult:(nw_browse_result_t)result {
+    NSString* name = serviceName(result);
+    if (name == nil || [services containsObject:name]) {
         return;
     }
     
-    NSNetService* service = timer.userInfo;
-    Log(LOG_I, @"Retrying mDNS resolution for %@", service);
-    
-    if (service.hostName == nil) {
-        [service setDelegate:self];
-        [service resolveWithTimeout:5];
+    Log(LOG_I, @"Found new host: %@", name);
+    [services addObject:name];
+    [self resolveService:name];
+}
+
+- (void)lostResult:(nw_browse_result_t)result {
+    NSString* name = serviceName(result);
+    if (name != nil) {
+        Log(LOG_I, @"Removing service: %@", name);
+        [services removeObject:name];
+        [resolutions[name] cancel];
+        [resolutions removeObjectForKey:name];
     }
+}
+
+#pragma mark - Resolving
+
+static void addressCallback(DNSServiceRef ref, DNSServiceFlags flags, uint32_t interfaceIndex, DNSServiceErrorType error,
+                            const char* hostName, const struct sockaddr* address, uint32_t ttl, void* context) {
+    MDNSResolution* resolution = (__bridge MDNSResolution*)context;
+    __weak MDNSManager* manager = resolution.manager;
+    
+    if (error == kDNSServiceErr_NoError && (flags & kDNSServiceFlagsAdd) && address != NULL) {
+        NSMutableData* data = nil;
+        if (address->sa_family == AF_INET) {
+            data = [NSMutableData dataWithBytes:address length:sizeof(struct sockaddr_in)];
+            ((struct sockaddr_in*)data.mutableBytes)->sin_port = htons(resolution.port);
+        }
+        else if (address->sa_family == AF_INET6) {
+            data = [NSMutableData dataWithBytes:address length:sizeof(struct sockaddr_in6)];
+            ((struct sockaddr_in6*)data.mutableBytes)->sin6_port = htons(resolution.port);
+        }
+        if (data != nil && ![resolution.addresses containsObject:data]) {
+            [resolution.addresses addObject:data];
+        }
+    }
+    
+    if (!(flags & kDNSServiceFlagsMoreComing) && resolution.addresses.count > 0 && !resolution.finishPending) {
+        // IPv4 and IPv6 answers can come apart, so give the other a moment before using what we have
+        resolution.finishPending = YES;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+            [manager finishResolution:resolution];
+        });
+    }
+}
+
+static void resolveCallback(DNSServiceRef ref, DNSServiceFlags flags, uint32_t interfaceIndex, DNSServiceErrorType error,
+                            const char* fullName, const char* hostTarget, uint16_t port,
+                            uint16_t txtLength, const unsigned char* txtRecord, void* context) {
+    MDNSResolution* resolution = (__bridge MDNSResolution*)context;
+    if (error != kDNSServiceErr_NoError || resolution.addressRef != NULL) {
+        return;
+    }
+    
+    resolution.hostName = [NSString stringWithUTF8String:hostTarget];
+    resolution.port = ntohs(port);
+    
+    DNSServiceRef addressRef = NULL;
+    if (DNSServiceGetAddrInfo(&addressRef, 0, interfaceIndex, kDNSServiceProtocol_IPv4 | kDNSServiceProtocol_IPv6,
+                              hostTarget, addressCallback, context) == kDNSServiceErr_NoError) {
+        DNSServiceSetDispatchQueue(addressRef, dispatch_get_main_queue());
+        resolution.addressRef = addressRef;
+    }
+}
+
+- (void)resolveService:(NSString*)name {
+    if (!scanActive || ![services containsObject:name] || resolutions[name] != nil) {
+        return;
+    }
+    
+    MDNSResolution* resolution = [[MDNSResolution alloc] init];
+    resolution.name = name;
+    resolution.addresses = [NSMutableArray array];
+    resolution.manager = self;
+    
+    DNSServiceRef resolveRef = NULL;
+    DNSServiceErrorType error = DNSServiceResolve(&resolveRef, 0, kDNSServiceInterfaceIndexAny, name.UTF8String,
+                                                  NV_SERVICE_TYPE, "local.", resolveCallback, (__bridge void*)resolution);
+    if (error != kDNSServiceErr_NoError) {
+        Log(LOG_W, @"Did not resolve address for %@: %d", name, error);
+        [self retryResolveLater:name];
+        return;
+    }
+    DNSServiceSetDispatchQueue(resolveRef, dispatch_get_main_queue());
+    resolution.resolveRef = resolveRef;
+    resolutions[name] = resolution;
+    
+    // Give up after 5 seconds and try again
+    __weak MDNSManager* weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        MDNSManager* strongSelf = weakSelf;
+        if (strongSelf != nil && strongSelf->resolutions[name] == resolution && !resolution.finishPending) {
+            Log(LOG_W, @"Did not resolve address for: %@", name);
+            [resolution cancel];
+            [strongSelf->resolutions removeObjectForKey:name];
+            [strongSelf retryResolveLater:name];
+        }
+    });
+}
+
+- (void)retryResolveLater:(NSString*)name {
+    // Schedule a retry in 2 seconds
+    __weak MDNSManager* weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        Log(LOG_I, @"Retrying mDNS resolution for %@", name);
+        [weakSelf resolveService:name];
+    });
+}
+
+- (void)finishResolution:(MDNSResolution*)resolution {
+    if (resolutions[resolution.name] != resolution) {
+        return;
+    }
+    [resolution cancel];
+    [resolutions removeObjectForKey:resolution.name];
+    [self resolvedHostName:resolution.hostName addresses:resolution.addresses];
 }
 
 @end

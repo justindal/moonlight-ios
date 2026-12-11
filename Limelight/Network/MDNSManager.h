@@ -14,7 +14,7 @@
 
 @end
 
-@interface MDNSManager : NSObject <NSNetServiceBrowserDelegate, NSNetServiceDelegate>
+@interface MDNSManager : NSObject
 
 @property id<MDNSCallback> callback;
 
