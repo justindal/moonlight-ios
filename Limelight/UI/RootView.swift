@@ -154,6 +154,11 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIScene.didEnterBackgroundNotification)) { _ in
             hosts.stopDiscovery()
         }
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: .openPCRequested)) { _ in
+            openPendingShortcut()
+        }
+        #endif
     }
 
     private var computersSection: some TabContent<AppTab> {

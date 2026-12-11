@@ -245,6 +245,9 @@ final class HostStore: NSObject {
             updateShortcuts()
             MoonlightShortcuts.updateAppShortcutParameters()
             updateWidgets()
+            #if os(iOS)
+            GameEntity.updateSpotlight()
+            #endif
         }
         playPendingGame()
     }
