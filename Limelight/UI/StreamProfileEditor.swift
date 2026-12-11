@@ -9,6 +9,8 @@ struct StreamProfileEditor: View {
     @State private var customWidth = 0
     @State private var customHeight = 0
     @State private var showsCustomResolution = false
+    @State private var customFrameRate = 60
+    @State private var showsCustomFrameRate = false
     @State private var confirmingDelete = false
 
     var body: some View {
@@ -64,6 +66,8 @@ struct StreamProfileEditor: View {
             customWidth = Int(profile.width)
             customHeight = Int(profile.height)
             showsCustomResolution = preset == .custom
+            customFrameRate = Int(profile.framerate)
+            showsCustomFrameRate = !Self.standardFrameRates.contains(profile.framerate)
         }
         .onDisappear { store.save() }
     }
@@ -120,8 +124,20 @@ struct StreamProfileEditor: View {
                 ForEach(frameRates, id: \.self) { fps in
                     Text("\(fps) fps").tag(fps)
                 }
+                Text("Custom").tag(Self.customFrameRateTag)
             }
             .pickerStyle(.navigationLink)
+
+            if showsCustomFrameRate {
+                LabeledContent("Frames per Second") {
+                    TextField("FPS", value: $customFrameRate, format: .number.grouping(.never))
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .onSubmit(applyCustomFrameRate)
+                }
+                Button("Use \(customFrameRate) fps", action: applyCustomFrameRate)
+                    .disabled(customFrameRate == profile.framerate)
+            }
 
             Picker("Video Codec", selection: codec) {
                 ForEach(CodecPreference.allCases.filter { $0.isSupported(on: device) }) { codec in
@@ -135,7 +151,9 @@ struct StreamProfileEditor: View {
         } header: {
             Text("Video")
         } footer: {
-            if showsCustomResolution {
+            if showsCustomFrameRate {
+                Text("From 10 up to this screen's \(max(60, device.maximumFramesPerSecond)) Hz. Some PCs and games don't support every rate.")
+            } else if showsCustomResolution {
                 Text("The PC won't switch to a custom resolution by itself; set it on the PC while in game. [Learn more](https://moonlight-stream.org/custom-resolution)")
             } else if !device.supportsHDR {
                 Text("This device can't play HDR video.")
@@ -148,20 +166,37 @@ struct StreamProfileEditor: View {
         return "\(option.title) (\(size.width)×\(size.height))"
     }
 
+    private static let standardFrameRates: [Int32] = [30, 60, 120]
+    private static let customFrameRateTag: Int32 = -1
+
     private var frameRates: [Int32] {
-        var rates: [Int32] = [30, 60]
-        if device.maximumFramesPerSecond > 62 { rates.append(120) }
-        if !rates.contains(profile.framerate) { rates.append(profile.framerate) }
-        return rates.sorted()
+        Self.standardFrameRates.filter { $0 <= 60 || device.maximumFramesPerSecond > 62 }
     }
 
     private var framerate: Binding<Int32> {
         Binding {
-            profile.framerate
+            showsCustomFrameRate ? Self.customFrameRateTag : profile.framerate
         } set: { fps in
-            profile.framerate = fps
-            profile.bitrate = recommendedBitrate
+            if fps == Self.customFrameRateTag {
+                showsCustomFrameRate = true
+                customFrameRate = Int(profile.framerate)
+            } else {
+                showsCustomFrameRate = false
+                setFrameRate(fps)
+            }
         }
+    }
+
+    /// Any whole rate from 10 up to what the screen can show, such as 40 or 90
+    private func applyCustomFrameRate() {
+        let limit = max(60, device.maximumFramesPerSecond)
+        customFrameRate = min(max(customFrameRate, 10), limit)
+        setFrameRate(Int32(customFrameRate))
+    }
+
+    private func setFrameRate(_ fps: Int32) {
+        profile.framerate = fps
+        profile.bitrate = recommendedBitrate
     }
 
     private var codec: Binding<CodecPreference> {
