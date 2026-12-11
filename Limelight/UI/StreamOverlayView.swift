@@ -1,4 +1,5 @@
 import SwiftUI
+import GameController
 import TipKit
 
 /// Everything drawn over the stream: launch progress, errors, the handle, the stream menu and the stats HUD.
@@ -298,6 +299,17 @@ private struct StreamMenu: View {
                     MenuRowLabel(title: "Video", value: session.fillsScreen ? "Fill" : "Fit", systemImage: "aspectratio")
                 }
 
+                if !GCController.controllers().isEmpty {
+                    Menu {
+                        Picker("Gamepad", selection: $session.controllerMouseMode) {
+                            Text("Game").tag(false)
+                            Text("Mouse").tag(true)
+                        }
+                    } label: {
+                        MenuRowLabel(title: "Gamepad", value: session.controllerMouseMode ? "Mouse" : "Game", systemImage: "cursorarrow.motionlines")
+                    }
+                }
+
                 if session.controlsMode != nil {
                     Menu {
                         Picker("On-Screen Controls", selection: $session.controlsMode) {
@@ -315,7 +327,7 @@ private struct StreamMenu: View {
             }
             .tint(.white)
 
-            Text("Swipe from the left edge, press Ctrl-Alt-Shift-M, or hold Start, Select, L1 and R1 to open this menu. Ctrl-Alt-Shift-V pastes. Three fingers opens the keyboard.")
+            Text("Swipe from the left edge, press Ctrl-Alt-Shift-M, or hold Start, Select, L1 and R1 to open this menu. Ctrl-Alt-Shift-V pastes. In Gamepad Mouse, the left stick moves, the right stick scrolls, A clicks and B right-clicks. Three fingers opens the keyboard.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

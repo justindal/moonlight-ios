@@ -69,6 +69,11 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
         }
     }
 
+    /// The gamepad drives the mouse. Off at the start of each stream.
+    var controllerMouseMode = false {
+        didSet { actions?.setControllerMouseMode(controllerMouseMode) }
+    }
+
     /// Nil when on-screen controls aren't available, such as in absolute touch mode.
     var controlsMode: ControlsMode? {
         didSet {

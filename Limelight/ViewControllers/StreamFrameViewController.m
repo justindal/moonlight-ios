@@ -828,6 +828,10 @@
 #endif
 }
 
+- (void)setControllerMouseMode:(BOOL)enabled {
+    _controllerSupport.mouseMode = enabled;
+}
+
 - (void)setInputPaused:(BOOL)paused {
     _controllerSupport.inputPaused = paused;
     _streamView.inputPaused = paused;

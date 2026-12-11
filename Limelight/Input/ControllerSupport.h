@@ -24,6 +24,9 @@
 // Sends released buttons and centered sticks instead of the real state, while the stream menu is open
 @property (atomic) BOOL inputPaused;
 
+// Uses the gamepad as a mouse: left stick moves, right stick scrolls, A clicks, B right-clicks
+@property (nonatomic) BOOL mouseMode;
+
 -(id) initWithConfig:(StreamConfiguration*)streamConfig delegate:(id<ControllerSupportDelegate>)delegate;
 -(void) connectionEstablished;
 

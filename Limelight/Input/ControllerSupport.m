@@ -46,6 +46,12 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
     char _controllerNumbers;
     bool _multiController;
     bool _swapABXYButtons;
+    
+    // Controller mouse mode
+    NSTimer* _mouseModeTimer;
+    int _mouseModeButtons;
+    int16_t _mouseStickX, _mouseStickY, _scrollStickX, _scrollStickY;
+    float _mouseRemainderX, _mouseRemainderY, _scrollRemainder;
 }
 
 // UPDATE_BUTTON_FLAG(controller, flag, pressed)
@@ -355,6 +361,14 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
             }
             
             if (self.inputPaused) {
+                buttonFlags = 0;
+                leftTrigger = rightTrigger = 0;
+                leftStickX = leftStickY = rightStickX = rightStickY = 0;
+            }
+            
+            if (_mouseMode) {
+                [self updateMouseModeWithButtons:buttonFlags leftX:leftStickX leftY:leftStickY rightX:rightStickX rightY:rightStickY];
+                // The game sees an idle gamepad while it drives the mouse
                 buttonFlags = 0;
                 leftTrigger = rightTrigger = 0;
                 leftStickX = leftStickY = rightStickX = rightStickY = 0;
@@ -1229,6 +1243,100 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
     return self;
 }
 
+#pragma mark - Controller mouse mode
+
+-(void) setMouseMode:(BOOL)mouseMode
+{
+    if (_mouseMode == mouseMode) {
+        return;
+    }
+    _mouseMode = mouseMode;
+    
+    [_mouseModeTimer invalidate];
+    _mouseModeTimer = nil;
+    [self releaseMouseModeButtons];
+    _mouseStickX = _mouseStickY = _scrollStickX = _scrollStickY = 0;
+    _mouseRemainderX = _mouseRemainderY = _scrollRemainder = 0;
+    
+    if (mouseMode) {
+        // Release whatever the game last saw from each gamepad
+        for (Controller* controller in [_controllers allValues]) {
+            [self updateFinished:controller];
+        }
+        
+        __weak typeof(self) weakSelf = self;
+        _mouseModeTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 / 120 repeats:YES block:^(NSTimer *timer) {
+            [weakSelf mouseModeTick];
+        }];
+    }
+}
+
+-(void) releaseMouseModeButtons
+{
+    if (_mouseModeButtons & A_FLAG) {
+        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+    }
+    if (_mouseModeButtons & B_FLAG) {
+        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+    }
+    _mouseModeButtons = 0;
+}
+
+-(void) updateMouseModeWithButtons:(int)buttons leftX:(int16_t)leftX leftY:(int16_t)leftY rightX:(int16_t)rightX rightY:(int16_t)rightY
+{
+    int changed = (buttons ^ _mouseModeButtons) & (A_FLAG | B_FLAG);
+    if (changed & A_FLAG) {
+        LiSendMouseButtonEvent((buttons & A_FLAG) ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+    }
+    if (changed & B_FLAG) {
+        LiSendMouseButtonEvent((buttons & B_FLAG) ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+    }
+    _mouseModeButtons = buttons & (A_FLAG | B_FLAG);
+    
+    _mouseStickX = leftX;
+    _mouseStickY = leftY;
+    _scrollStickX = rightX;
+    _scrollStickY = rightY;
+}
+
+// Scales a stick past its dead zone to -1...1, with a curve for fine control near the center
+static float mouseModeAxis(int16_t value)
+{
+    const float deadZone = 0.15f;
+    float v = value / 32767.0f;
+    float magnitude = fabsf(v);
+    if (magnitude < deadZone) {
+        return 0;
+    }
+    float scaled = (magnitude - deadZone) / (1 - deadZone);
+    return copysignf(scaled * scaled, v);
+}
+
+-(void) mouseModeTick
+{
+    if (self.inputPaused) {
+        return;
+    }
+    
+    // About 1000 points a second at full tilt
+    _mouseRemainderX += mouseModeAxis(_mouseStickX) * 8;
+    _mouseRemainderY -= mouseModeAxis(_mouseStickY) * 8;
+    short dx = (short)_mouseRemainderX;
+    short dy = (short)_mouseRemainderY;
+    if (dx != 0 || dy != 0) {
+        _mouseRemainderX -= dx;
+        _mouseRemainderY -= dy;
+        LiSendMouseMoveEvent(dx, dy);
+    }
+    
+    _scrollRemainder += mouseModeAxis(_scrollStickY) * 20;
+    short scroll = (short)_scrollRemainder;
+    if (scroll != 0) {
+        _scrollRemainder -= scroll;
+        LiSendHighResScrollEvent(scroll);
+    }
+}
+
 -(void) connectionEstablished
 {
     for (Controller* controller in [_controllers allValues]) {
@@ -1239,6 +1347,8 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
 
 -(void) cleanup
 {
+    self.mouseMode = NO;
+    
     [[NSNotificationCenter defaultCenter] removeObserver:_controllerConnectObserver];
     [[NSNotificationCenter defaultCenter] removeObserver:_controllerDisconnectObserver];
     [[NSNotificationCenter defaultCenter] removeObserver:_mouseConnectObserver];

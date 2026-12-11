@@ -29,6 +29,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setOnScreenControlsLevel:(NSInteger)level;
 // Crops the video to fill the screen instead of letterboxing it.
 - (void)setFillsScreen:(BOOL)fillsScreen;
+// Uses the gamepad as a mouse until turned off.
+- (void)setControllerMouseMode:(BOOL)enabled;
 
 @end
 
