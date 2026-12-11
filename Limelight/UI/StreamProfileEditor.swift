@@ -51,6 +51,7 @@ struct StreamProfileEditor: View {
                 }
             }
         }
+        .formTint()
         .navigationTitle(profile.name ?? "")
         .inlineNavigationTitle()
         .modifier(NavigationSubtitle(text: subtitle))
@@ -236,6 +237,20 @@ struct StreamProfileEditor: View {
 
     private var bitrateSection: some View {
         Section {
+            #if os(tvOS)
+            // tvOS has no slider, and a row can hold only one focusable control
+            Picker("Bitrate", selection: $profile.bitrate) {
+                ForEach(Bitrate.steps, id: \.self) { step in
+                    Text("\(Bitrate.formatted(step)) Mbps").tag(step)
+                }
+            }
+            .pickerStyle(.navigationLink)
+            if profile.bitrate != recommendedBitrate {
+                Button("Use Recommended: \(Bitrate.formatted(recommendedBitrate)) Mbps") {
+                    profile.bitrate = recommendedBitrate
+                }
+            }
+            #else
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(Bitrate.formatted(profile.bitrate))
@@ -260,14 +275,6 @@ struct StreamProfileEditor: View {
                 }
                 .animation(.snappy, value: profile.bitrate)
 
-                #if os(tvOS)
-                // tvOS has no slider
-                Picker("Bitrate", selection: $profile.bitrate) {
-                    ForEach(Bitrate.steps, id: \.self) { step in
-                        Text("\(Bitrate.formatted(step)) Mbps").tag(step)
-                    }
-                }
-                #else
                 Slider(value: bitrateStep, in: 0...Double(Bitrate.steps.count - 1)) {
                     Text("Bitrate")
                 } minimumValueLabel: {
@@ -278,9 +285,9 @@ struct StreamProfileEditor: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityValue("\(Bitrate.formatted(profile.bitrate)) megabits per second")
-                #endif
             }
             .padding(.vertical, 4)
+            #endif
         } header: {
             Text("Bitrate")
         } footer: {

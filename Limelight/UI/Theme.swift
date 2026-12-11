@@ -9,20 +9,31 @@ extension Color {
 struct SettingsLabel: View {
     let title: Text
     let systemImage: String
+    var subtitle: Text?
 
     init(_ title: LocalizedStringKey, systemImage: String) {
         self.title = Text(title)
         self.systemImage = systemImage
     }
 
-    init(verbatim title: String, systemImage: String) {
+    init(verbatim title: String, systemImage: String, subtitle: Text? = nil) {
         self.title = Text(verbatim: title)
         self.systemImage = systemImage
+        self.subtitle = subtitle
     }
 
     var body: some View {
         Label {
-            title
+            if let subtitle {
+                VStack(alignment: .leading, spacing: 2) {
+                    title
+                    subtitle
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                title
+            }
         } icon: {
             Image(systemName: systemImage)
                 .font(.system(size: 15, weight: .medium))
@@ -39,6 +50,27 @@ extension View {
     func prominentButtonStyle() -> some View {
         buttonStyle(.borderedProminent)
             .foregroundStyle(.black)
+    }
+
+    /// A quiet text button. tvOS draws no focus on a borderless button, so it gets a bordered one there.
+    @ViewBuilder
+    func secondaryButtonStyle() -> some View {
+        #if os(tvOS)
+        buttonStyle(.bordered)
+        #else
+        buttonStyle(.borderless)
+        #endif
+    }
+
+    /// The accent for a settings form. tvOS colors toggle labels with the tint, and gold on a focused
+    /// white row is hard to read, so forms there keep the system colors.
+    @ViewBuilder
+    func formTint() -> some View {
+        #if os(tvOS)
+        tint(.primary)
+        #else
+        tint(.moonlightAccent)
+        #endif
     }
 }
 

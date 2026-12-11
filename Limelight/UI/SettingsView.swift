@@ -7,7 +7,6 @@ struct SettingsView: View {
     /// False when shown as a tab rather than a sheet.
     private let showsDoneButton: Bool
     @AppStorage(StartScreen.storageKey) private var startScreen = StartScreen.games.rawValue
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
     private let device = DeviceCapabilities.current
@@ -68,7 +67,11 @@ struct SettingsView: View {
                 } header: {
                     Text("Display")
                 } footer: {
+                    #if os(iOS)
                     Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Super Resolution sharpens a low-resolution stream, like 720p on a slow connection, and works best below 1080p. Picture in Picture needs the System renderer. With an external display, the video plays there and this screen keeps touch and controls.")
+                    #else
+                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Super Resolution sharpens a low-resolution stream, like 720p on a slow connection, and works best below 1080p.")
+                    #endif
                 }
 
                 Section {
@@ -98,13 +101,13 @@ struct SettingsView: View {
             .toolbar {
                 if showsDoneButton {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
+                        DoneButton()
                     }
                 }
             }
             .onAppear { store.refresh() }
         }
-        .tint(.moonlightAccent)
+        .formTint()
         .onDisappear { store.save() }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { store.save() }
@@ -190,10 +193,7 @@ private struct ProfileRow: View {
         LabeledContent {
             Text(summary)
         } label: {
-            SettingsLabel(verbatim: profile.name ?? "", systemImage: "bolt.fill")
-            if isDefault {
-                Text("Default")
-            }
+            SettingsLabel(verbatim: profile.name ?? "", systemImage: "bolt.fill", subtitle: isDefault ? Text("Default") : nil)
         }
     }
 
@@ -226,8 +226,18 @@ private struct ControllersView: View {
                 Text("DualSense controllers also get adaptive triggers, the light bar and motion when a game uses them.")
             }
         }
+        .formTint()
         .navigationTitle("Controllers")
         .inlineNavigationTitle()
+    }
+}
+
+/// Reads `dismiss` on its own, so a push doesn't rebuild the whole settings list.
+private struct DoneButton: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Button("Done") { dismiss() }
     }
 }
 
@@ -248,11 +258,16 @@ private struct KeyboardMouseView: View {
                         Text(speed == 1 ? String(localized: "Normal") : "\(speed.formatted())×").tag(speed)
                     }
                 }
+                .pickerStyle(.navigationLink)
                 Toggle("Reverse Scrolling", isOn: $reverseScroll)
             } header: {
                 Text("Scrolling")
             } footer: {
+                #if os(iOS)
                 Text("Applies to mice, trackpads and two-finger scrolling on the screen.")
+                #else
+                Text("Applies to mice and trackpads.")
+                #endif
             }
             Section {
                 Toggle("Swap Command and Control", isOn: $swapCommandControl)
@@ -274,6 +289,7 @@ private struct KeyboardMouseView: View {
                 Text("Use a Citrix X1 Bluetooth mouse as a mouse on the PC.")
             }
         }
+        .formTint()
         .navigationTitle("Keyboard & Mouse")
         .inlineNavigationTitle()
     }
@@ -295,6 +311,7 @@ private struct AboutView: View {
                 Link("Troubleshooting", destination: URL(string: "https://github.com/moonlight-stream/moonlight-docs/wiki/Troubleshooting")!)
             }
         }
+        .formTint()
         .navigationTitle("About Moonlight")
         .inlineNavigationTitle()
     }

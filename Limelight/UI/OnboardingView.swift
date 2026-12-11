@@ -151,7 +151,7 @@ struct OnboardingView: View {
             }
         } actions: {
             Button("Set Up Later", action: finish)
-                .buttonStyle(.borderless)
+                .secondaryButtonStyle()
         }
     }
 

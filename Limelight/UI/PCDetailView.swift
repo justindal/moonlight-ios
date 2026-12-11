@@ -106,6 +106,7 @@ struct PCDetailView: View {
             }
         }
         #if os(iOS)
+        .formTint()
         .navigationTitle(host.name)
         #endif
         .inlineNavigationTitle()

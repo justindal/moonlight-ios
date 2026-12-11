@@ -72,6 +72,7 @@ struct ControllerButtonsView: View {
                 }
             }
         }
+        .formTint()
         .navigationTitle("Controller Buttons")
         .inlineNavigationTitle()
     }
