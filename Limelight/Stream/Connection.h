@@ -21,6 +21,8 @@ typedef struct {
     int framesWithHostProcessingLatency;
     int maxHostProcessingLatency;
     int minHostProcessingLatency;
+    uint64_t totalQueueDelayUs;
+    int framesWithQueueDelay;
 } video_stats_t;
 
 @interface Connection : NSOperation <NSStreamDelegate>
@@ -30,5 +32,6 @@ typedef struct {
 -(void) main;
 -(BOOL) getVideoStats:(video_stats_t*)stats;
 -(NSString*) getActiveCodecName;
+-(NSString*) getRendererStatsText;
 
 @end

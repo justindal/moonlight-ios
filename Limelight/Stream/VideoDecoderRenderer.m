@@ -10,6 +10,8 @@
 #import "StreamView.h"
 #import "MetalVideoPresenter.h"
 
+#include <os/signpost.h>
+
 #if !__has_include(<libavcodec/avcodec.h>)
 #error "Missing dependencies. Please run 'python3 setup-deps.py' to fetch prebuilt libraries."
 #endif
@@ -192,12 +194,38 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     }
 }
 
+// Shows up as "Submit" intervals in the Points of Interest track in Instruments
+- (void)submitFrame:(VIDEO_FRAME_HANDLE)handle decodeUnit:(PDECODE_UNIT)du
+{
+    static os_log_t log;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        log = os_log_create("com.moonlight-stream.Moonlight", OS_LOG_CATEGORY_POINTS_OF_INTEREST);
+    });
+    
+    os_signpost_id_t signpost = os_signpost_id_generate(log);
+    os_signpost_interval_begin(log, signpost, "Submit", "frame %d", du->frameNumber);
+    LiCompleteVideoFrame(handle, DrSubmitDecodeUnit(du));
+    os_signpost_interval_end(log, signpost, "Submit");
+}
+
+- (NSString*)statsText
+{
+    if (metalPresenter == nil) {
+        return nil;
+    }
+    double decodeMs;
+    int dropped;
+    [metalPresenter takeAverageDecodeTime:&decodeMs droppedFrames:&dropped];
+    return [NSString stringWithFormat:@"Metal decode time: %.2f ms, frames replaced before display: %d", decodeMs, dropped];
+}
+
 - (void)pollFrames
 {
     VIDEO_FRAME_HANDLE handle;
     PDECODE_UNIT du;
     while (LiPollNextVideoFrame(&handle, &du)) {
-        LiCompleteVideoFrame(handle, DrSubmitDecodeUnit(du));
+        [self submitFrame:handle decodeUnit:du];
     }
 }
 
@@ -221,7 +249,7 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     PDECODE_UNIT du;
     
     while (LiPollNextVideoFrame(&handle, &du)) {
-        LiCompleteVideoFrame(handle, DrSubmitDecodeUnit(du));
+        [self submitFrame:handle decodeUnit:du];
         
         if (framePacing) {
             // Calculate the actual display refresh rate

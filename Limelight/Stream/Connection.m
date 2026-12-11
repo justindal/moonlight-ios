@@ -82,6 +82,11 @@ void DrStop(void)
     return NO;
 }
 
+-(NSString*) getRendererStatsText
+{
+    return [renderer statsText];
+}
+
 -(NSString*) getActiveCodecName
 {
     switch (activeVideoFormat)
@@ -176,6 +181,15 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit)
         
         currentVideoStats.framesWithHostProcessingLatency++;
         currentVideoStats.totalHostProcessingLatency += decodeUnit->frameHostProcessingLatency;
+    }
+    
+    // Time between the frame arriving and reaching the decoder
+    if (decodeUnit->enqueueTimeUs != 0) {
+        uint64_t nowUs = LiGetMicroseconds();
+        if (nowUs > decodeUnit->enqueueTimeUs) {
+            currentVideoStats.totalQueueDelayUs += nowUs - decodeUnit->enqueueTimeUs;
+            currentVideoStats.framesWithQueueDelay++;
+        }
     }
     
     currentVideoStats.receivedFrames++;

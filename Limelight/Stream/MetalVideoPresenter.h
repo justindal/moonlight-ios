@@ -28,6 +28,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)start;
 - (void)stop;
 
+// Average decode time and frames replaced before they were shown, since the last call
+- (void)takeAverageDecodeTime:(double*)decodeMs droppedFrames:(int*)dropped;
+
 @end
 
 NS_ASSUME_NONNULL_END

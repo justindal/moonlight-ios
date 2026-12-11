@@ -178,15 +178,25 @@
         hostProcessingString = @"";
     }
     
+    NSString* queueString = @"";
+    if (stats.framesWithQueueDelay != 0) {
+        queueString = [NSString stringWithFormat:@"\nAverage frame queue delay: %.2f ms",
+                       (double)stats.totalQueueDelayUs / stats.framesWithQueueDelay / 1000.0];
+    }
+    NSString* rendererString = [_connection getRendererStatsText];
+    rendererString = rendererString != nil ? [@"\n" stringByAppendingString:rendererString] : @"";
+    
     float interval = stats.endTime - stats.startTime;
-    return [NSString stringWithFormat:@"Video stream: %dx%d %.2f FPS (Codec: %@)\nFrames dropped by your network connection: %.2f%%\nAverage network latency: %@%@",
+    return [NSString stringWithFormat:@"Video stream: %dx%d %.2f FPS (Codec: %@)\nFrames dropped by your network connection: %.2f%%\nAverage network latency: %@%@%@%@",
             _config.width,
             _config.height,
             stats.totalFrames / interval,
             [_connection getActiveCodecName],
             stats.networkDroppedFrames / interval,
             latencyString,
-            hostProcessingString];
+            hostProcessingString,
+            queueString,
+            rendererString];
 }
 
 @end

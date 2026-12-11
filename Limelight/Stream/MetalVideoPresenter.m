@@ -8,6 +8,9 @@
 @import Metal;
 @import CoreVideo;
 @import VideoToolbox;
+#include <stdatomic.h>
+#include <os/signpost.h>
+#include <mach/mach_time.h>
 // MetalFX isn't in the simulator SDKs, and tvOS only gets it in 27.2
 #if !TARGET_OS_TV && __has_include(<MetalFX/MetalFX.h>)
 #define HAS_METALFX 1
@@ -63,6 +66,12 @@ typedef struct {
     // The newest decoded frame that hasn't been drawn yet
     os_unfair_lock _mailboxLock;
     CVPixelBufferRef _pendingFrame;
+    
+    // Stats, reset each time they're read
+    _Atomic uint64_t _decodeTicks;
+    _Atomic int _decodedFrames;
+    _Atomic int _droppedFrames;
+    os_log_t _signpostLog;
 
     NSThread* _renderThread;
     CAMetalDisplayLink* _displayLink;
@@ -85,6 +94,7 @@ typedef struct {
         return nil;
     }
 
+    _signpostLog = os_log_create("com.moonlight-stream.Moonlight", OS_LOG_CATEGORY_POINTS_OF_INTEREST);
     _device = MTLCreateSystemDefaultDevice();
     if (_device == nil) {
         return nil;
@@ -237,11 +247,16 @@ static OSType outputPixelFormat(CMVideoFormatDescriptionRef format)
     }
 
     __weak typeof(self) weakSelf = self;
+    uint64_t start = mach_absolute_time();
+    os_signpost_id_t signpost = os_signpost_id_generate(_signpostLog);
+    os_signpost_interval_begin(_signpostLog, signpost, "Decode");
+    os_log_t signpostLog = _signpostLog;
     OSStatus status = VTDecompressionSessionDecodeFrameWithOutputHandler(_session, sampleBuffer,
                                                                          kVTDecodeFrame_EnableAsynchronousDecompression | kVTDecodeFrame_1xRealTimePlayback,
                                                                          NULL,
                                                                          ^(OSStatus status, VTDecodeInfoFlags infoFlags, CVImageBufferRef imageBuffer, CMTime presentationTimeStamp, CMTime presentationDuration) {
-        [weakSelf decodedFrame:imageBuffer status:status];
+        os_signpost_interval_end(signpostLog, signpost, "Decode");
+        [weakSelf decodedFrame:imageBuffer status:status ticks:mach_absolute_time() - start];
     });
     if (status != noErr) {
         Log(LOG_E, @"VTDecompressionSessionDecodeFrame failed: %d", (int)status);
@@ -251,7 +266,7 @@ static OSType outputPixelFormat(CMVideoFormatDescriptionRef format)
     return YES;
 }
 
-- (void)decodedFrame:(CVImageBufferRef)imageBuffer status:(OSStatus)status
+- (void)decodedFrame:(CVImageBufferRef)imageBuffer status:(OSStatus)status ticks:(uint64_t)ticks
 {
     if (status != noErr || imageBuffer == NULL) {
         Log(LOG_W, @"Video decode error: %d", (int)status);
@@ -259,14 +274,30 @@ static OSType outputPixelFormat(CMVideoFormatDescriptionRef format)
         return;
     }
 
+    atomic_fetch_add(&_decodeTicks, ticks);
+    atomic_fetch_add(&_decodedFrames, 1);
+    
     CVPixelBufferRetain(imageBuffer);
     os_unfair_lock_lock(&_mailboxLock);
     CVPixelBufferRef dropped = _pendingFrame;
     _pendingFrame = imageBuffer;
     os_unfair_lock_unlock(&_mailboxLock);
     if (dropped != NULL) {
+        // A newer frame arrived before the screen showed this one
+        atomic_fetch_add(&_droppedFrames, 1);
         CVPixelBufferRelease(dropped);
     }
+}
+
+- (void)takeAverageDecodeTime:(double*)decodeMs droppedFrames:(int*)dropped
+{
+    uint64_t ticks = atomic_exchange(&_decodeTicks, 0);
+    int frames = atomic_exchange(&_decodedFrames, 0);
+    *dropped = atomic_exchange(&_droppedFrames, 0);
+    
+    mach_timebase_info_data_t timebase;
+    mach_timebase_info(&timebase);
+    *decodeMs = frames > 0 ? (double)ticks * timebase.numer / timebase.denom / frames / 1e6 : 0;
 }
 
 - (void)setMasteringDisplayColorVolume:(NSData*)mdcv contentLightLevel:(NSData*)cll

@@ -21,6 +21,9 @@
 - (void)stop;
 - (void)setHdrMode:(BOOL)enabled;
 
+// Renderer-specific lines for the stats overlay, or nil
+- (NSString*)statsText;
+
 - (int)submitDecodeBuffer:(unsigned char *)data length:(int)length bufferType:(int)bufferType decodeUnit:(PDECODE_UNIT)du;
 
 @end
