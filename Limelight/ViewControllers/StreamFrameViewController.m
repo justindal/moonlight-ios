@@ -8,7 +8,6 @@
 
 #import "StreamFrameViewController.h"
 #import "SceneDelegate.h"
-#import "MainFrameViewController.h"
 #import "VideoDecoderRenderer.h"
 #import "StreamManager.h"
 #import "ControllerSupport.h"
