@@ -54,6 +54,22 @@
 #endif
     
     config.bitRate = [streamSettings.bitrate intValue];
+    
+    // The bitrate can't change once the stream starts, so go easier from the
+    // start when the device is hot or saving battery
+    if (![[NSUserDefaults standardUserDefaults] boolForKey:@"disablePowerAdaptation"]) {
+        NSProcessInfo* info = [NSProcessInfo processInfo];
+        if (info.isLowPowerModeEnabled && config.frameRate > 60) {
+            // Low Power Mode caps the screen at 60 Hz, so more frames only cost battery
+            Log(LOG_I, @"Low Power Mode is on, streaming at 60 FPS instead of %d", config.frameRate);
+            config.bitRate = config.bitRate * 60 / config.frameRate;
+            config.frameRate = 60;
+        }
+        if (info.thermalState >= NSProcessInfoThermalStateSerious) {
+            Log(LOG_W, @"Device is hot, lowering the bitrate from %d Kbps", config.bitRate);
+            config.bitRate = config.bitRate * 3 / 4;
+        }
+    }
     config.optimizeGameSettings = streamSettings.optimizeGames;
     config.playAudioOnPC = streamSettings.playAudioOnPC;
     config.useFramePacing = streamSettings.useFramePacing;

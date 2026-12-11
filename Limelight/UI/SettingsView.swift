@@ -66,6 +66,16 @@ struct SettingsView: View {
                     Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Picture in Picture needs the System renderer. With an external display, the video plays there and this screen keeps touch and controls.")
                 }
 
+                Section {
+                    Toggle(isOn: $store.powerAdaptation) {
+                        SettingsLabel("Adapt to Heat and Battery", systemImage: "thermometer.medium")
+                    }
+                } header: {
+                    Text("Performance")
+                } footer: {
+                    Text("When a stream starts in Low Power Mode, it runs at 60 FPS. When the device is hot, the bitrate is lowered by a quarter.")
+                }
+
                 Section("App") {
                     NavigationLink {
                         AboutView()

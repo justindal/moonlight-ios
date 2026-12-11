@@ -152,6 +152,12 @@ final class SettingsStore {
         set { update { UserDefaults.standard.set(!newValue, forKey: "disableExternalDisplay") } }
     }
 
+    /// Streams at 60 FPS in Low Power Mode and lowers the bitrate when the device is hot. On unless turned off.
+    var powerAdaptation: Bool {
+        get { _ = revision; return !UserDefaults.standard.bool(forKey: "disablePowerAdaptation") }
+        set { update { UserDefaults.standard.set(!newValue, forKey: "disablePowerAdaptation") } }
+    }
+
     var statsOverlay: Bool {
         get { _ = revision; return settings.statsOverlay }
         set { update { settings.statsOverlay = newValue } }
