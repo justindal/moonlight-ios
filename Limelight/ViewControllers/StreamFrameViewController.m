@@ -890,6 +890,17 @@
     return YES;
 }
 
+// The app's screens rotate to portrait, but streams stay landscape like the PC's display
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+    return UIInterfaceOrientationMaskLandscape;
+}
+
+- (UIInterfaceOrientation)preferredInterfaceOrientationForPresentation {
+    // Ask the scene, since touching self.view here would load the view and start the stream early
+    UIInterfaceOrientation current = [SceneDelegate activeWindow].windowScene.effectiveGeometry.interfaceOrientation;
+    return UIInterfaceOrientationIsLandscape(current) ? current : UIInterfaceOrientationLandscapeRight;
+}
+
 - (BOOL)prefersInterfaceOrientationLocked {
     // Don't let the stream rotate when the device is tilted mid-game
     return YES;
