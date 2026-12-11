@@ -1,3 +1,6 @@
+#if os(iOS)
+import ActivityKit
+#endif
 import Observation
 import SwiftUI
 import TipKit
@@ -131,6 +134,7 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
 
     func connectionStarted() {
         phase = .streaming
+        streamStart = .now
         if fillsScreen { actions?.setFillsScreen(true) }
         revealHandle()
     }
@@ -193,6 +197,32 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
             guard !Task.isCancelled else { return }
             withAnimation(.easeIn(duration: 0.3)) { self?.isHandleVisible = false }
         }
+    }
+
+    // MARK: Live Activity
+
+    @ObservationIgnored private var streamStart = Date.now
+    #if os(iOS)
+    @ObservationIgnored private var activity: Activity<StreamActivityAttributes>?
+    #endif
+
+    /// The stream the Live Activity's Disconnect button ends.
+    static weak var current: StreamSession?
+
+    /// Shows the game on the Lock Screen and in the Dynamic Island while the stream is in Picture in Picture.
+    func pictureInPictureChanged(_ active: Bool) {
+        #if os(iOS)
+        if active {
+            Self.current = self
+            guard activity == nil, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+            let attributes = StreamActivityAttributes(gameName: info.gameName, pcName: info.hostName)
+            let state = StreamActivityAttributes.ContentState(startDate: streamStart)
+            activity = try? Activity.request(attributes: attributes, content: .init(state: state, staleDate: nil))
+        } else if let activity {
+            self.activity = nil
+            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        }
+        #endif
     }
 
     func disconnect() {
@@ -325,3 +355,13 @@ private final class PassthroughView: UIView {
         return nil
     }
 }
+
+#if os(iOS)
+/// What the Live Activity's Disconnect button does, in the app.
+enum StreamActivityControl {
+    @MainActor
+    static func disconnect() {
+        StreamSession.current?.disconnect()
+    }
+}
+#endif

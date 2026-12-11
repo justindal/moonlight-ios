@@ -11,3 +11,8 @@ enum GameCatalog {
     /// PlayGameIntent opens the app and runs there, so the extension never plays anything itself
     static func play(gameID: String) {}
 }
+
+/// The stream lives in the app, which runs DisconnectStreamIntent, so there's nothing to do here
+enum StreamActivityControl {
+    static func disconnect() {}
+}

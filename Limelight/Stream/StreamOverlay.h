@@ -58,6 +58,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)updateStats:(nullable NSString*)text;
 - (void)connectionQualityChanged:(BOOL)poor;
 - (void)openMenu;
+// The stream went into or out of Picture in Picture
+- (void)pictureInPictureChanged:(BOOL)active NS_SWIFT_NAME(pictureInPictureChanged(_:));
 
 @end
 

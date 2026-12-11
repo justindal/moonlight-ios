@@ -6,5 +6,6 @@ struct MoonlightWidgetsBundle: WidgetBundle {
     var body: some Widget {
         RecentGamesWidget()
         PlayGameControl()
+        StreamActivityWidget()
     }
 }

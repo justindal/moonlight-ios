@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D46E60B4AAD5759625 /* StreamActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F443845E030F8C0 /* StreamActivity.swift */; };
+		A1B2C3D4024062E812B9EFBB /* StreamActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F443845E030F8C0 /* StreamActivity.swift */; };
 		A1B2C3D480E399AD2798EA61 /* FocusFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D462003C7D9A62C3C6 /* FocusFilter.swift */; };
 		A1B2C3D41EC90DBAD0403A90 /* GameIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D49E103B16889EBAFA /* GameIntents.swift */; };
 		A1B2C3D440776EFA9368416D /* GameIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D49E103B16889EBAFA /* GameIntents.swift */; };
@@ -258,6 +260,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D42F443845E030F8C0 /* StreamActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamActivity.swift; sourceTree = "<group>"; };
 		A1B2C3D462003C7D9A62C3C6 /* FocusFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusFilter.swift; sourceTree = "<group>"; };
 		A1B2C3D49E103B16889EBAFA /* GameIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameIntents.swift; sourceTree = "<group>"; };
 		A1B2C3D4425F6E5430AC77EA /* InputPreferences.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = InputPreferences.m; sourceTree = "<group>"; };
@@ -508,6 +511,7 @@
 		A1B2C3D40000000000000100 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D42F443845E030F8C0 /* StreamActivity.swift */,
 				A1B2C3D462003C7D9A62C3C6 /* FocusFilter.swift */,
 				A1B2C3D49E103B16889EBAFA /* GameIntents.swift */,
 				A1B2C3D4F4CAB4F130660057 /* ControllerButtonsView.swift */,
@@ -1064,6 +1068,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D46E60B4AAD5759625 /* StreamActivity.swift in Sources */,
 				A1B2C3D41EC90DBAD0403A90 /* GameIntents.swift in Sources */,
 				A1B2C3D4ED442F3096DA8C5D /* WidgetSnapshot.swift in Sources */,
 			);
@@ -1144,6 +1149,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4024062E812B9EFBB /* StreamActivity.swift in Sources */,
 				A1B2C3D480E399AD2798EA61 /* FocusFilter.swift in Sources */,
 				A1B2C3D48D2A69E40829A7E3 /* GameIntents.swift in Sources */,
 				A1B2C3D429741911B0EE9018 /* InputPreferences.m in Sources */,
