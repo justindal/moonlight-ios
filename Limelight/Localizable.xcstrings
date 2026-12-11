@@ -302,6 +302,9 @@
     "Done" : {
 
     },
+    "Down Arrow" : {
+
+    },
     "DualSense controllers also get adaptive triggers, the light bar and motion when a game uses them." : {
 
     },
@@ -347,6 +350,9 @@
     "Fit" : {
 
     },
+    "Fn" : {
+
+    },
     "For controllers with a Nintendo-style button layout." : {
 
     },
@@ -363,6 +369,9 @@
 
     },
     "Full" : {
+
+    },
+    "Function Keys and Shortcuts" : {
 
     },
     "Game" : {
@@ -404,6 +413,9 @@
     "Hide Game" : {
 
     },
+    "Hide Keyboard" : {
+
+    },
     "Higher bitrates look sharper but need a faster network." : {
 
     },
@@ -443,6 +455,9 @@
     "Last Stream" : {
 
     },
+    "Left Arrow" : {
+
+    },
     "Left Stick" : {
 
     },
@@ -455,6 +470,9 @@
     "Local" : {
 
     },
+    "Locked" : {
+
+    },
     "Looking for PCs…" : {
 
     },
@@ -465,6 +483,9 @@
 
     },
     "MAC Address" : {
+
+    },
+    "Main Keys" : {
 
     },
     "Match Display" : {
@@ -558,6 +579,9 @@
 
     },
     "On This Network" : {
+
+    },
+    "On for the next key" : {
 
     },
     "On-Screen Controls" : {
@@ -759,6 +783,9 @@
     "Reverse Scrolling" : {
 
     },
+    "Right Arrow" : {
+
+    },
     "Right Stick" : {
 
     },
@@ -882,6 +909,9 @@
     "System" : {
 
     },
+    "Tap to hold for the next key. Double-tap quickly to lock." : {
+
+    },
     "Task Manager" : {
 
     },
@@ -955,6 +985,9 @@
 
     },
     "Try Again" : {
+
+    },
+    "Up Arrow" : {
 
     },
     "Use %lld fps" : {
@@ -1067,6 +1100,9 @@
 
     },
     "Your whole library" : {
+
+    },
+    "abc" : {
 
     },
     "on %@" : {
