@@ -24,6 +24,7 @@ struct LibraryView: View {
     @AppStorage("libraryGroupsByPC") private var groupsByPC = false
     @State private var hostFilter: String?
     @State private var query = ""
+    @FocusState private var isSearchFocused: Bool
 
     #if os(tvOS)
     private let columns = [GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 48, alignment: .top)]
@@ -35,6 +36,31 @@ struct LibraryView: View {
     #endif
 
     var body: some View {
+        ScrollViewReader { proxy in
+            content
+                .scrollsToControllerFocus(proxy)
+        }
+        .tabRootTitle("Library")
+        #if os(iOS)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Games and PCs")
+        .searchFocused($isSearchFocused)
+        .onChange(of: router.isSearchRequested, initial: true) { _, requested in
+            if requested {
+                isSearchFocused = true
+                router.isSearchRequested = false
+            }
+        }
+        #else
+        .searchable(text: $query, prompt: "Games and PCs")
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                filterMenu
+            }
+        }
+    }
+
+    private var content: some View {
         ScrollView {
             if !matchingHosts.isEmpty && !query.isEmpty {
                 pcResults
@@ -57,6 +83,11 @@ struct LibraryView: View {
                                 }
                                 .tileButtonStyle()
                                 .contextMenu { GameMenu(game: game) }
+                                .controllerFocusable(id: game.id) {
+                                    hosts.open(game)
+                                } secondaryAction: {
+                                    hosts.optionsGame = game
+                                }
                             }
                         } header: {
                             if !section.title.isEmpty {
@@ -69,17 +100,6 @@ struct LibraryView: View {
                     }
                 }
                 .padding()
-            }
-        }
-        .tabRootTitle("Library")
-        #if os(iOS)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Games and PCs")
-        #else
-        .searchable(text: $query, prompt: "Games and PCs")
-        #endif
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                filterMenu
             }
         }
     }

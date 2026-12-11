@@ -100,7 +100,7 @@ final class HostStore: NSObject {
     @ObservationIgnored private let operations = OperationQueue()
     @ObservationIgnored private var clientCert: Data?
     @ObservationIgnored private var fetchedAppLists: Set<String> = []
-    @ObservationIgnored private var isStreaming = false
+    @ObservationIgnored private(set) var isStreaming = false
     @ObservationIgnored private var pollTask: Task<Void, Never>?
 
     private static let recentsKey = "recentGames"

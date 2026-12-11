@@ -22,6 +22,8 @@ final class AppRouter {
     var homePath = NavigationPath()
     var libraryPath = NavigationPath()
     var isAddingPC = false
+    /// Set by a controller's Y button to start a library search.
+    var isSearchRequested = false
     /// A PC to pair once the Add PC sheet has gone away.
     var pairAfterAdding: String?
 
@@ -139,6 +141,7 @@ struct RootView: View {
             .environment(hosts)
         }
         .onAppear {
+            ControllerNavigator.shared.start(router: router, hosts: hosts)
             HostStore.current = hosts
             if let gameID = HostStore.launchGameID {
                 HostStore.launchGameID = nil

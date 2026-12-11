@@ -17,6 +17,23 @@ struct HomeView: View {
     @AppStorage(StartScreen.storageKey) private var startScreen = StartScreen.games.rawValue
 
     var body: some View {
+        ScrollViewReader { proxy in
+            content
+                .scrollsToControllerFocus(proxy)
+        }
+        .tabRootTitle("Home")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    router.isAddingPC = true
+                } label: {
+                    Label("Add PC", systemImage: "plus")
+                }
+            }
+        }
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 if hosts.hosts.isEmpty {
@@ -36,16 +53,6 @@ struct HomeView: View {
             .padding(.vertical, 16)
         }
         .background(alignment: .top) { backdrop }
-        .tabRootTitle("Home")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    router.isAddingPC = true
-                } label: {
-                    Label("Add PC", systemImage: "plus")
-                }
-            }
-        }
     }
 
     // MARK: Sections
@@ -85,6 +92,11 @@ struct HomeView: View {
                             }
                             .tileButtonStyle()
                             .contextMenu { GameMenu(game: game) }
+                            .controllerFocusable(id: game.id) {
+                                hosts.open(game)
+                            } secondaryAction: {
+                                hosts.optionsGame = game
+                            }
                         }
                     }
                     .scrollTargetLayout()
@@ -105,6 +117,9 @@ struct HomeView: View {
                         HostCard(host: host)
                     }
                     .rowButtonStyle()
+                    .controllerFocusable(id: host.id) {
+                        router.homePath.append(PCRoute(hostID: host.id))
+                    }
                 }
             }
             .padding(.horizontal)

@@ -49,6 +49,11 @@ struct PCDetailView: View {
                             }
                             .tileButtonStyle()
                             .contextMenu { GameMenu(game: game) }
+                            .controllerFocusable(id: game.id) {
+                                hosts.open(game)
+                            } secondaryAction: {
+                                hosts.optionsGame = game
+                            }
                         }
                     }
                     .padding(.vertical, 8)
