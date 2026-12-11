@@ -48,6 +48,9 @@ struct SettingsView: View {
                         SettingsLabel("Renderer", systemImage: "cpu")
                     }
                     #if os(iOS)
+                    Toggle(isOn: $store.pictureInPicture) {
+                        SettingsLabel("Picture in Picture", systemImage: "pip")
+                    }
                     if store.metalRenderer {
                         Toggle(isOn: $store.metalUpscaling) {
                             SettingsLabel("MetalFX Upscaling", systemImage: "arrow.up.backward.and.arrow.down.forward")
@@ -57,7 +60,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Display")
                 } footer: {
-                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental.")
+                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Picture in Picture needs the System renderer.")
                 }
 
                 Section("App") {

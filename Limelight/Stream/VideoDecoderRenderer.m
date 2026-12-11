@@ -23,6 +23,9 @@
 extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
                               int write_seq_header);
 
+// TODO: Refactor this
+int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
+
 @implementation VideoDecoderRenderer {
     StreamView* _view;
     id<ConnectionCallbacks> _callbacks;
@@ -45,6 +48,10 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
     CADisplayLink* _displayLink;
     BOOL _renderThreadStopped;
     BOOL framePacing;
+    // Display links stop in the background, so Picture in Picture pulls frames on a timer
+    NSTimer* _backgroundTimer;
+    id _backgroundObserver;
+    id _foregroundObserver;
 }
 
 - (void)reinitializeDisplayLayer
@@ -154,6 +161,15 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
         _displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(displayLinkCallback:)];
         _displayLink.preferredFrameRateRange = CAFrameRateRangeMake(self->frameRate, self->frameRate, self->frameRate);
         [_displayLink addToRunLoop:[NSRunLoop currentRunLoop] forMode:NSDefaultRunLoopMode];
+        
+        __weak typeof(self) weakSelf = self;
+        NSThread* thread = [NSThread currentThread];
+        _backgroundObserver = [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:nil usingBlock:^(NSNotification* note) {
+            [weakSelf performSelector:@selector(setBackgroundPolling:) onThread:thread withObject:@YES waitUntilDone:NO];
+        }];
+        _foregroundObserver = [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationWillEnterForegroundNotification object:nil queue:nil usingBlock:^(NSNotification* note) {
+            [weakSelf performSelector:@selector(setBackgroundPolling:) onThread:thread withObject:@NO waitUntilDone:NO];
+        }];
     }
     
     while (!_renderThreadStopped) {
@@ -163,16 +179,41 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
     }
 }
 
+- (void)setBackgroundPolling:(NSNumber*)enabled
+{
+    [_backgroundTimer invalidate];
+    _backgroundTimer = nil;
+    if (enabled.boolValue && !_renderThreadStopped) {
+        __weak typeof(self) weakSelf = self;
+        _backgroundTimer = [NSTimer timerWithTimeInterval:1.0 / frameRate repeats:YES block:^(NSTimer* timer) {
+            [weakSelf pollFrames];
+        }];
+        [[NSRunLoop currentRunLoop] addTimer:_backgroundTimer forMode:NSDefaultRunLoopMode];
+    }
+}
+
+- (void)pollFrames
+{
+    VIDEO_FRAME_HANDLE handle;
+    PDECODE_UNIT du;
+    while (LiPollNextVideoFrame(&handle, &du)) {
+        LiCompleteVideoFrame(handle, DrSubmitDecodeUnit(du));
+    }
+}
+
 - (void)stopRenderThread
 {
+    [[NSNotificationCenter defaultCenter] removeObserver:_backgroundObserver];
+    [[NSNotificationCenter defaultCenter] removeObserver:_foregroundObserver];
+    _backgroundObserver = nil;
+    _foregroundObserver = nil;
+    [_backgroundTimer invalidate];
+    _backgroundTimer = nil;
     [_displayLink invalidate];
     _displayLink = nil;
     _renderThreadStopped = YES;
     CFRunLoopStop(CFRunLoopGetCurrent());
 }
-
-// TODO: Refactor this
-int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
 
 - (void)displayLinkCallback:(CADisplayLink *)sender
 {

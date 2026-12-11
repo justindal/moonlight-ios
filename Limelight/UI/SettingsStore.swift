@@ -140,6 +140,12 @@ final class SettingsStore {
         set { update { UserDefaults.standard.set(newValue, forKey: "metalUpscaling") } }
     }
 
+    /// Keeps the stream in a floating window when leaving the app. On unless turned off.
+    var pictureInPicture: Bool {
+        get { _ = revision; return !UserDefaults.standard.bool(forKey: "disablePictureInPicture") }
+        set { update { UserDefaults.standard.set(!newValue, forKey: "disablePictureInPicture") } }
+    }
+
     var statsOverlay: Bool {
         get { _ = revision; return settings.statsOverlay }
         set { update { settings.statsOverlay = newValue } }

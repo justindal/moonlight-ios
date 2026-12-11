@@ -15,6 +15,7 @@
 
 #if !TARGET_OS_TV
 #import "Moonlight-Swift.h"
+@import AVKit;
 #endif
 
 #include <sys/socket.h>
@@ -34,8 +35,13 @@
 - (id)initWithRefreshRate:(float)arg1 videoDynamicRange:(int)arg2;
 @end
 
+#if TARGET_OS_TV
 @interface StreamFrameViewController () <StreamOverlayActions>
 @end
+#else
+@interface StreamFrameViewController () <StreamOverlayActions, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate>
+@end
+#endif
 
 @implementation StreamFrameViewController {
     UIViewController *_overlayController;
@@ -57,6 +63,10 @@
     CGSize _keyboardSize;
     
 #if !TARGET_OS_TV
+    // Keeps the stream running in a floating window when leaving the app
+    AVPictureInPictureController *_pipController;
+    BOOL _pipActive;
+    BOOL _menuPausedInput;
     UIScreenEdgePanGestureRecognizer *_exitSwipeRecognizer;
 #endif
 }
@@ -374,6 +384,10 @@
 }
 
 - (void) returnToMainFrame {
+#if !TARGET_OS_TV
+    [self tearDownPictureInPicture];
+#endif
+    
     // Reset display mode back to default
     [self updatePreferredDisplayMode:NO];
     
@@ -431,6 +445,15 @@
 
 // This fires when the home button is pressed
 - (void)applicationDidEnterBackground:(UIApplication *)application {
+#if !TARGET_OS_TV
+    if (_pipActive) {
+        Log(LOG_I, @"Continuing the stream in Picture in Picture");
+        [_inactivityTimer invalidate];
+        _inactivityTimer = nil;
+        return;
+    }
+#endif
+    
     Log(LOG_I, @"Terminating stream immediately for backgrounding");
 
     if (_inactivityTimer != nil) {
@@ -753,7 +776,96 @@
     [_spinner stopAnimating];
     [self.view setBackgroundColor:[UIColor blackColor]];
     [self.overlay videoContentShown];
+#if !TARGET_OS_TV
+    [self setUpPictureInPicture];
+#endif
 }
+
+#if !TARGET_OS_TV
+#pragma mark - Picture in Picture
+
+- (void)setUpPictureInPicture {
+    if (_pipController != nil || ![AVPictureInPictureController isPictureInPictureSupported] ||
+        [[NSUserDefaults standardUserDefaults] boolForKey:@"disablePictureInPicture"]) {
+        return;
+    }
+    
+    // Only the system renderer draws into a layer that Picture in Picture can show
+    AVSampleBufferDisplayLayer* layer = nil;
+    for (CALayer* sublayer in _streamView.layer.sublayers) {
+        if ([sublayer isKindOfClass:[AVSampleBufferDisplayLayer class]]) {
+            layer = (AVSampleBufferDisplayLayer*)sublayer;
+        }
+    }
+    if (layer == nil) {
+        return;
+    }
+    
+    AVPictureInPictureControllerContentSource* source =
+        [[AVPictureInPictureControllerContentSource alloc] initWithSampleBufferDisplayLayer:layer playbackDelegate:self];
+    _pipController = [[AVPictureInPictureController alloc] initWithContentSource:source];
+    _pipController.delegate = self;
+    _pipController.canStartPictureInPictureAutomaticallyFromInline = YES;
+    // A live game has no timeline to scrub
+    _pipController.requiresLinearPlayback = YES;
+}
+
+- (void)tearDownPictureInPicture {
+    if (_pipController.isPictureInPictureActive) {
+        [_pipController stopPictureInPicture];
+    }
+    _pipController.delegate = nil;
+    _pipController = nil;
+    _pipActive = NO;
+}
+
+- (void)pictureInPictureControllerWillStartPictureInPicture:(AVPictureInPictureController *)controller {
+    _pipActive = YES;
+    // Keep streaming while the window floats over other apps
+    [_inactivityTimer invalidate];
+    _inactivityTimer = nil;
+    _controllerSupport.inputPaused = YES;
+}
+
+- (void)pictureInPictureControllerDidStopPictureInPicture:(AVPictureInPictureController *)controller {
+    _pipActive = NO;
+    _controllerSupport.inputPaused = _menuPausedInput;
+    if ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground) {
+        // Closed from another app, so end the stream like leaving the app would
+        Log(LOG_I, @"Picture in Picture closed in the background, ending the stream");
+        [self returnToMainFrame];
+    }
+}
+
+- (void)pictureInPictureController:(AVPictureInPictureController *)controller failedToStartPictureInPictureWithError:(NSError *)error {
+    Log(LOG_W, @"Picture in Picture failed: %@", error);
+    _pipActive = NO;
+}
+
+- (void)pictureInPictureController:(AVPictureInPictureController *)controller restoreUserInterfaceForPictureInPictureStopWithCompletionHandler:(void (^)(BOOL))completionHandler {
+    completionHandler(YES);
+}
+
+- (void)pictureInPictureController:(AVPictureInPictureController *)controller setPlaying:(BOOL)playing {
+    // The game keeps running on the PC either way
+}
+
+- (CMTimeRange)pictureInPictureControllerTimeRangeForPlayback:(AVPictureInPictureController *)controller {
+    // An infinite range marks live content
+    return CMTimeRangeMake(kCMTimeNegativeInfinity, kCMTimePositiveInfinity);
+}
+
+- (BOOL)pictureInPictureControllerIsPlaybackPaused:(AVPictureInPictureController *)controller {
+    return NO;
+}
+
+- (void)pictureInPictureController:(AVPictureInPictureController *)controller didTransitionToRenderSize:(CMVideoDimensions)newRenderSize {
+}
+
+- (void)pictureInPictureController:(AVPictureInPictureController *)controller skipByInterval:(CMTime)skipInterval completionHandler:(void (^)(void))completionHandler {
+    completionHandler();
+}
+#endif
 
 #pragma mark - StreamOverlayActions
 
@@ -832,6 +944,9 @@
 }
 
 - (void)setInputPaused:(BOOL)paused {
+#if !TARGET_OS_TV
+    _menuPausedInput = paused;
+#endif
     _controllerSupport.inputPaused = paused;
     _streamView.inputPaused = paused;
 }
