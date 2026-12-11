@@ -109,6 +109,9 @@ final class HostStore: NSObject {
     /// The store the app's root view made, for Siri and Shortcuts actions.
     static weak var current: HostStore?
 
+    /// A game Siri or Shortcuts asked to play before the store existed.
+    static var launchGameID: String?
+
     /// False during first run until the user has read why Moonlight needs the local network,
     /// since discovery is what makes iOS ask for that permission.
     var isDiscoveryAllowed = true
@@ -235,7 +238,34 @@ final class HostStore: NSObject {
         if newGames != games {
             games = newGames
             updateShortcuts()
+            MoonlightShortcuts.updateAppShortcutParameters()
         }
+        playPendingGame()
+    }
+
+    // MARK: Siri and Shortcuts
+
+    /// A game that Siri or Shortcuts asked to play, waiting for its PC to come online.
+    private var pendingGame: (id: String, deadline: Date)?
+
+    /// Plays a game once its PC is online, giving up after 30 seconds.
+    func playWhenReady(gameID: String) {
+        pendingGame = (gameID, .now.addingTimeInterval(30))
+        playPendingGame()
+    }
+
+    private func playPendingGame() {
+        guard let pending = pendingGame, !isStreaming else { return }
+        guard pending.deadline > .now else {
+            pendingGame = nil
+            banner = AlertMessage(title: String(localized: "Couldn't Start the Game"), message: String(localized: "The PC didn't come online in time."))
+            return
+        }
+        guard let game = games.first(where: { $0.id == pending.id }),
+              host(game.hostID)?.status == .online,
+              UIApplication.shared.applicationState == .active else { return }
+        pendingGame = nil
+        play(game)
     }
 
     private func updateShortcuts() {

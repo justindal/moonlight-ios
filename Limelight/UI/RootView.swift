@@ -130,6 +130,10 @@ struct RootView: View {
         }
         .onAppear {
             HostStore.current = hosts
+            if let gameID = HostStore.launchGameID {
+                HostStore.launchGameID = nil
+                hosts.playWhenReady(gameID: gameID)
+            }
             hosts.profileName = { [settings] hostID in
                 settings.refresh()
                 return settings.host(withUUID: hostID).flatMap { settings.effectiveProfile(for: $0)?.name }
