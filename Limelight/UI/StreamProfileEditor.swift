@@ -50,7 +50,7 @@ struct StreamProfileEditor: View {
             }
         }
         .navigationTitle(profile.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
         .modifier(NavigationSubtitle(text: subtitle))
         .confirmationDialog("Delete \(profile.name ?? "")?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete Profile", role: .destructive) {
@@ -225,6 +225,14 @@ struct StreamProfileEditor: View {
                 }
                 .animation(.snappy, value: profile.bitrate)
 
+                #if os(tvOS)
+                // tvOS has no slider
+                Picker("Bitrate", selection: $profile.bitrate) {
+                    ForEach(Bitrate.steps, id: \.self) { step in
+                        Text("\(Bitrate.formatted(step)) Mbps").tag(step)
+                    }
+                }
+                #else
                 Slider(value: bitrateStep, in: 0...Double(Bitrate.steps.count - 1)) {
                     Text("Bitrate")
                 } minimumValueLabel: {
@@ -235,6 +243,7 @@ struct StreamProfileEditor: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityValue("\(Bitrate.formatted(profile.bitrate)) megabits per second")
+                #endif
             }
             .padding(.vertical, 4)
         } header: {
@@ -323,10 +332,14 @@ private struct NavigationSubtitle: ViewModifier {
 
     func body(content: Content) -> some View {
         // Keep one branch even when there's no subtitle, so the form isn't rebuilt when it changes
+        #if os(iOS)
         if #available(iOS 26, *) {
             content.navigationSubtitle(text ?? "")
         } else {
             content
         }
+        #else
+        content
+        #endif
     }
 }

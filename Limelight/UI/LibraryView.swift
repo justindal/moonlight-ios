@@ -44,7 +44,11 @@ struct LibraryView: View {
             }
         }
         .navigationTitle("Library")
+        #if os(iOS)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Games and PCs")
+        #else
+        .searchable(text: $query, prompt: "Games and PCs")
+        #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 filterMenu

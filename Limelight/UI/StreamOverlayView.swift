@@ -66,7 +66,7 @@ private extension View {
     /// Liquid Glass on iOS 26, a thin material before it.
     @ViewBuilder
     func streamGlass(cornerRadius: CGFloat) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, tvOS 26.0, *) {
             glassEffect(.regular, in: .rect(cornerRadius: cornerRadius, style: .continuous))
         } else {
             background(.ultraThinMaterial, in: .rect(cornerRadius: cornerRadius, style: .continuous))

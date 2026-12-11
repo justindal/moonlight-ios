@@ -41,3 +41,15 @@ extension View {
             .foregroundStyle(.black)
     }
 }
+
+extension View {
+    /// A small title in the navigation bar on iOS. tvOS has no inline titles.
+    @ViewBuilder
+    func inlineNavigationTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
+    }
+}

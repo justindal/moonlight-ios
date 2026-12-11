@@ -166,7 +166,9 @@ struct RootView: View {
                 } label: {
                     Label(host.name, systemImage: "desktopcomputer")
                 }
+                #if os(iOS)
                 .defaultVisibility(.hidden, for: .tabBar)
+                #endif
             }
         }
         .sectionActions {

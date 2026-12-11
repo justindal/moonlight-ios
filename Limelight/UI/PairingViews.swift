@@ -84,7 +84,7 @@ struct AddPCSheet: View {
                 }
             }
             .navigationTitle("Add PC")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -128,7 +128,7 @@ struct PairingSheet: View {
             .padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle("Pair with \(hosts.pairing?.hostName ?? "")")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if hosts.pairing?.phase == .paired {
@@ -181,12 +181,14 @@ struct PairingSheet: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("PIN \(pin.map(String.init).joined(separator: " "))")
 
+            #if os(iOS)
             Button {
                 UIPasteboard.general.string = pin
             } label: {
                 Label("Copy PIN", systemImage: "doc.on.doc")
             }
             .buttonStyle(.bordered)
+            #endif
 
             Text("In Sunshine, open the web UI and go to PIN. With GeForce Experience, a prompt appears on the PC.")
                 .font(.footnote)

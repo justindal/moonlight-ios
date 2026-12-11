@@ -2,7 +2,9 @@ import Observation
 import SwiftUI
 import UIKit
 import os
+#if os(iOS)
 import WidgetKit
+#endif
 
 /// A PC as the views see it: a snapshot of a TemporaryHost.
 struct HostItem: Identifiable, Hashable {
@@ -251,6 +253,7 @@ final class HostStore: NSObject {
 
     /// Writes the most recent games, or the first few when none were played, for the widget.
     func updateWidgets() {
+        #if os(iOS)
         guard let container = WidgetSnapshot.containerURL else { return }
         let visible = games.filter { !$0.isHidden }
         let played = visible.filter { recents[$0.id] != nil }.sorted { recents[$0.id]! > recents[$1.id]! }
@@ -269,10 +272,14 @@ final class HostStore: NSObject {
         guard snapshot.games != WidgetSnapshot.load()?.games else { return }
         snapshot.save()
         WidgetCenter.shared.reloadAllTimelines()
+        #endif
     }
 
     /// Plays the game in a moonlight://play link from the widget.
     @objc static func handleOpenURL(_ url: URL) -> Bool {
+        #if os(tvOS)
+        return false
+        #else
         guard let gameID = WidgetSnapshot.gameID(from: url) else { return false }
         if let current {
             current.playWhenReady(gameID: gameID)
@@ -280,6 +287,7 @@ final class HostStore: NSObject {
             launchGameID = gameID
         }
         return true
+        #endif
     }
 
     // MARK: Siri and Shortcuts
@@ -308,6 +316,7 @@ final class HostStore: NSObject {
     }
 
     private func updateShortcuts() {
+        #if os(iOS)
         UIApplication.shared.shortcutItems = temporaryHosts.values
             .filter { $0.appList.count > 0 }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -320,6 +329,7 @@ final class HostStore: NSObject {
                     userInfo: ["UUID": host.uuid as NSString]
                 )
             }
+        #endif
     }
 
     // MARK: App lists and box art
@@ -577,7 +587,11 @@ final class HostStore: NSObject {
             self.isStreaming = false
             self.startDiscovery()
         }
+        #if os(iOS)
         let container = MainNavigationController(rootViewController: stream)
+        #else
+        let container = UINavigationController(rootViewController: stream)
+        #endif
         container.isNavigationBarHidden = true
         container.modalPresentationStyle = .fullScreen
         presenter.present(container, animated: true)

@@ -174,7 +174,7 @@ private struct ControllersView: View {
             }
         }
         .navigationTitle("Controllers")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
     }
 }
 
@@ -190,7 +190,7 @@ private struct KeyboardMouseView: View {
             }
         }
         .navigationTitle("Keyboard & Mouse")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
     }
 }
 
@@ -211,7 +211,7 @@ private struct AboutView: View {
             }
         }
         .navigationTitle("About Moonlight")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
     }
 }
 

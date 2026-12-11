@@ -143,7 +143,9 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
             controlsMode = nil
         }
         withAnimation(.spring(duration: 0.35)) { isMenuOpen = true }
+        #if os(iOS)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
     }
 
     // MARK: Menu actions
@@ -189,9 +191,11 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
 
     func pasteClipboard() {
         closeMenu()
+        #if os(iOS)
         if let text = UIPasteboard.general.string, !text.isEmpty {
             actions?.sendText(text)
         }
+        #endif
     }
 
     func send(_ key: SpecialKey) {

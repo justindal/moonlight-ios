@@ -102,7 +102,7 @@ struct PCDetailView: View {
             }
         }
         .navigationTitle(host.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
         .alert(item: $testResult) { result in
             Alert(title: Text(result.title), message: Text(result.message))
         }

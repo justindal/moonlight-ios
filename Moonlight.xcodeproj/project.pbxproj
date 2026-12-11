@@ -7,6 +7,24 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4C0B802B79C14E9FE /* Tips.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D45719D9F5C1236CBD /* Tips.swift */; };
+		A1B2C3D4FD2E5315A52FC185 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000200 /* Theme.swift */; };
+		A1B2C3D4AFD1D7D1813ABFA8 /* StreamSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D440A932BC23CC3BB6 /* StreamSession.swift */; };
+		A1B2C3D4CBC879B35DE44A13 /* StreamProfileEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000208 /* StreamProfileEditor.swift */; };
+		A1B2C3D4E906874523A1A531 /* StreamOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D402BFA989B4BA3967 /* StreamOverlayView.swift */; };
+		A1B2C3D4FEDF9AA5C912E1CB /* StreamOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000202 /* StreamOptions.swift */; };
+		A1B2C3D4D039A425B219823C /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000206 /* SettingsView.swift */; };
+		A1B2C3D48890418B9BAAADF2 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000204 /* SettingsStore.swift */; };
+		A1B2C3D4B089596ACF8FC5CF /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40D0101790978C395 /* RootView.swift */; };
+		A1B2C3D42E2E94B74C0C9F21 /* PairingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4290774F9436BFA6F /* PairingViews.swift */; };
+		A1B2C3D440CDFBD13A998FFE /* PCDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D44E8CF16B7D78FBE4 /* PCDetailView.swift */; };
+		A1B2C3D44AE25B61266170B6 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42828114736CC60CC /* OnboardingView.swift */; };
+		A1B2C3D470B027C30F490666 /* MoonlightNetworkTest.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4CEBC3DB86B14839C /* MoonlightNetworkTest.m */; };
+		A1B2C3D4FA364306E4B14E2E /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D48D29E23C3EA9BC9D /* LibraryView.swift */; };
+		A1B2C3D4210D456D4B47D30C /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D43982AA5E4EE9015C /* Intents.swift */; };
+		A1B2C3D4D3337F28C55CA398 /* HostStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4569B8FA2CA375036 /* HostStore.swift */; };
+		A1B2C3D48D9CA6A70D2FD1E1 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D493D9582C45138D6C /* HomeView.swift */; };
+		A1B2C3D43EB4F29636C0AA64 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4CEE0D664FE8F96F4 /* Components.swift */; };
 		A1B2C3D4ED442F3096DA8C5D /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D43529C509FE1E868A /* WidgetSnapshot.swift */; };
 		A1B2C3D47F355ABC7F932C1E /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D43529C509FE1E868A /* WidgetSnapshot.swift */; };
 		A1B2C3D45DF71DF4E225E886 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D43982AA5E4EE9015C /* Intents.swift */; };
@@ -1054,6 +1072,24 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4C0B802B79C14E9FE /* Tips.swift in Sources */,
+				A1B2C3D4FD2E5315A52FC185 /* Theme.swift in Sources */,
+				A1B2C3D4AFD1D7D1813ABFA8 /* StreamSession.swift in Sources */,
+				A1B2C3D4CBC879B35DE44A13 /* StreamProfileEditor.swift in Sources */,
+				A1B2C3D4E906874523A1A531 /* StreamOverlayView.swift in Sources */,
+				A1B2C3D4FEDF9AA5C912E1CB /* StreamOptions.swift in Sources */,
+				A1B2C3D4D039A425B219823C /* SettingsView.swift in Sources */,
+				A1B2C3D48890418B9BAAADF2 /* SettingsStore.swift in Sources */,
+				A1B2C3D4B089596ACF8FC5CF /* RootView.swift in Sources */,
+				A1B2C3D42E2E94B74C0C9F21 /* PairingViews.swift in Sources */,
+				A1B2C3D440CDFBD13A998FFE /* PCDetailView.swift in Sources */,
+				A1B2C3D44AE25B61266170B6 /* OnboardingView.swift in Sources */,
+				A1B2C3D470B027C30F490666 /* MoonlightNetworkTest.m in Sources */,
+				A1B2C3D4FA364306E4B14E2E /* LibraryView.swift in Sources */,
+				A1B2C3D4210D456D4B47D30C /* Intents.swift in Sources */,
+				A1B2C3D4D3337F28C55CA398 /* HostStore.swift in Sources */,
+				A1B2C3D48D9CA6A70D2FD1E1 /* HomeView.swift in Sources */,
+				A1B2C3D43EB4F29636C0AA64 /* Components.swift in Sources */,
 				A1B2C3D4001AD10D27B114AD /* StreamConfigurationBuilder.m in Sources */,
 				9827E7A42514366900F25707 /* HapticContext.m in Sources */,
 				9897B6A62212732C00966419 /* Controller.m in Sources */,
@@ -1366,7 +1402,7 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 3;
-				TVOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_TVOS_DEPLOYMENT_TARGET)";
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 			};
 			name = Debug;
 		};
@@ -1425,7 +1461,7 @@
 				SWIFT_OBJC_INTERFACE_HEADER_NAME = "Moonlight-Swift.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 3;
-				TVOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_TVOS_DEPLOYMENT_TARGET)";
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 			};
 			name = Release;
 		};
