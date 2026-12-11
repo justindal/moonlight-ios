@@ -37,6 +37,7 @@ struct GameItem: Identifiable, Hashable {
     let name: String
     let isHidden: Bool
     let isRunning: Bool
+    let isFavorite: Bool
 }
 
 /// The state of a pairing attempt, shown by the pairing sheet.
@@ -72,6 +73,9 @@ final class HostStore: NSObject {
     /// Bumped for a game when its box art arrives.
     private(set) var artRevision: [String: Int] = [:]
     @ObservationIgnored private var recents: [String: Date] = [:]
+    @ObservationIgnored private var favorites: Set<String> = []
+    @ObservationIgnored private var playCounts: [String: Int] = [:]
+    @ObservationIgnored private var firstSeen: [String: Date] = [:]
 
     @ObservationIgnored private var temporaryHosts: [String: TemporaryHost] = [:]
     @ObservationIgnored private var discovery: DiscoveryManager!
@@ -83,6 +87,9 @@ final class HostStore: NSObject {
     @ObservationIgnored private var pollTask: Task<Void, Never>?
 
     private static let recentsKey = "recentGames"
+    private static let favoritesKey = "favoriteGames"
+    private static let playCountsKey = "gamePlayCounts"
+    private static let firstSeenKey = "gameFirstSeen"
     private let log = Logger(subsystem: "com.moonlight-stream.Moonlight", category: "Hosts")
 
     override init() {
@@ -95,6 +102,9 @@ final class HostStore: NSObject {
         if let saved = UserDefaults.standard.dictionary(forKey: Self.recentsKey) as? [String: Date] {
             recents = saved
         }
+        favorites = Set(UserDefaults.standard.stringArray(forKey: Self.favoritesKey) ?? [])
+        playCounts = UserDefaults.standard.dictionary(forKey: Self.playCountsKey) as? [String: Int] ?? [:]
+        firstSeen = UserDefaults.standard.dictionary(forKey: Self.firstSeenKey) as? [String: Date] ?? [:]
 
         let saved = (DataManager().getHosts() as? [TemporaryHost]) ?? []
         for host in saved {
@@ -175,6 +185,32 @@ final class HostStore: NSObject {
         recents[game.id]
     }
 
+    func playCount(_ game: GameItem) -> Int {
+        playCounts[game.id, default: 0]
+    }
+
+    /// When Moonlight first saw the game on its PC.
+    func dateAdded(_ game: GameItem) -> Date {
+        firstSeen[game.id] ?? .distantPast
+    }
+
+    var favoriteGames: [GameItem] {
+        games.filter { $0.isFavorite && !$0.isHidden }
+    }
+
+    /// Favorites, then recently played, then the rest by name: the order for the widget, Spotlight and the Play control.
+    var gamesByPreference: [GameItem] {
+        games.filter { !$0.isHidden }.enumerated().sorted { a, b in
+            if a.element.isFavorite != b.element.isFavorite { return a.element.isFavorite }
+            switch (recents[a.element.id], recents[b.element.id]) {
+            case let (x?, y?): return x > y
+            case (.some, nil): return true
+            case (nil, .some): return false
+            default: return a.offset < b.offset
+            }
+        }.map(\.element)
+    }
+
     var recentGames: [GameItem] {
         games
             .filter { recents[$0.id] != nil && !$0.isHidden }
@@ -232,7 +268,8 @@ final class HostStore: NSObject {
                     hostName: host.name,
                     name: app.name ?? "",
                     isHidden: app.hidden,
-                    isRunning: running == appID
+                    isRunning: running == appID,
+                    isFavorite: favorites.contains("\(host.uuid)/\(appID)")
                 )
             }
         }
@@ -242,6 +279,11 @@ final class HostStore: NSObject {
         if newHosts != hosts { hosts = newHosts }
         if newGames != games {
             games = newGames
+            let unseen = newGames.filter { firstSeen[$0.id] == nil }
+            if !unseen.isEmpty {
+                for game in unseen { firstSeen[game.id] = .now }
+                UserDefaults.standard.set(firstSeen, forKey: Self.firstSeenKey)
+            }
             updateShortcuts()
             MoonlightShortcuts.updateAppShortcutParameters()
             updateWidgets()
@@ -277,9 +319,8 @@ final class HostStore: NSObject {
     func updateWidgets(force: Bool = false) {
         #if os(iOS)
         guard let container = WidgetSnapshot.containerURL else { return }
-        let visible = games.filter { !$0.isHidden }
-        let played = visible.filter { recents[$0.id] != nil }.sorted { recents[$0.id]! > recents[$1.id]! }
-        let picked = Array((played + visible.filter { recents[$0.id] == nil }).prefix(4))
+        let visible = gamesByPreference
+        let picked = Array(visible.prefix(4))
 
         let snapshot = WidgetSnapshot(games: picked.map { game in
             let file = "art-\(game.id.replacingOccurrences(of: "/", with: "-")).jpg"
@@ -412,6 +453,16 @@ final class HostStore: NSObject {
 
         host.appList = merged
         database.updateApps(forExisting: host)
+    }
+
+    func setFavorite(_ favorite: Bool, for game: GameItem) {
+        if favorite {
+            favorites.insert(game.id)
+        } else {
+            favorites.remove(game.id)
+        }
+        UserDefaults.standard.set(Array(favorites), forKey: Self.favoritesKey)
+        publish()
     }
 
     func setHidden(_ hidden: Bool, for game: GameItem) {
@@ -575,6 +626,8 @@ final class HostStore: NSObject {
 
         recents[game.id] = .now
         UserDefaults.standard.set(recents, forKey: Self.recentsKey)
+        playCounts[game.id, default: 0] += 1
+        UserDefaults.standard.set(playCounts, forKey: Self.playCountsKey)
         updateWidgets()
 
         guard let presenter = Self.topViewController() else { return }

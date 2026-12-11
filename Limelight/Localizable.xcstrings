@@ -87,6 +87,9 @@
     "Add a PC to see its games here." : {
 
     },
+    "Add to Favorites" : {
+
+    },
     "Address" : {
 
     },
@@ -279,6 +282,12 @@
     "FPS" : {
 
     },
+    "Favorite" : {
+
+    },
+    "Favorites" : {
+
+    },
     "Fill" : {
 
     },
@@ -328,6 +337,9 @@
 
     },
     "Games show up once a PC is online and paired." : {
+
+    },
+    "Group by PC" : {
 
     },
     "Guide" : {
@@ -424,6 +436,9 @@
 
     },
     "More Options" : {
+
+    },
+    "Most Played" : {
 
     },
     "Mouse" : {
@@ -628,6 +643,9 @@
     "RB" : {
 
     },
+    "Recently Added" : {
+
+    },
     "Recently Played" : {
 
     },
@@ -647,6 +665,9 @@
 
     },
     "Remove PC" : {
+
+    },
+    "Remove from Favorites" : {
 
     },
     "Renderer" : {

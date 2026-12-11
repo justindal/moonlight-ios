@@ -61,6 +61,16 @@ struct GameTile: View {
         VStack(alignment: .leading, spacing: 6) {
             BoxArtView(game: game)
                 .aspectRatio(3 / 4, contentMode: .fit)
+                .overlay(alignment: .topLeading) {
+                    if game.isFavorite {
+                        Image(systemName: "star.fill")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(Color.moonlightAccent)
+                            .padding(5)
+                            .background(.ultraThinMaterial, in: .circle)
+                            .padding(6)
+                    }
+                }
                 .overlay(alignment: .topTrailing) {
                     if game.isRunning {
                         Image(systemName: "play.fill")
@@ -95,6 +105,7 @@ struct GameTile: View {
     private var accessibilityValue: String {
         var parts: [String] = []
         if showsHost { parts.append(game.hostName) }
+        if game.isFavorite { parts.append(String(localized: "Favorite")) }
         if game.isRunning { parts.append(String(localized: "Running")) }
         if game.isHidden { parts.append(String(localized: "Hidden")) }
         return parts.formatted(.list(type: .and, width: .narrow))
@@ -152,6 +163,16 @@ struct GameMenu: View {
                 Task { await quit() }
             } label: {
                 Label("Quit Game", systemImage: "xmark.circle")
+            }
+        }
+
+        Button {
+            hosts.setFavorite(!game.isFavorite, for: game)
+        } label: {
+            if game.isFavorite {
+                Label("Remove from Favorites", systemImage: "star.slash")
+            } else {
+                Label("Add to Favorites", systemImage: "star")
             }
         }
 

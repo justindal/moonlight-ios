@@ -24,9 +24,11 @@ struct HomeView: View {
                 } else if startScreen == StartScreen.computers.rawValue {
                     computers
                     nowPlaying
+                    favorites
                     recents
                 } else {
                     nowPlaying
+                    favorites
                     recents
                     computers
                 }
@@ -57,11 +59,21 @@ struct HomeView: View {
     }
 
     @ViewBuilder
+    private var favorites: some View {
+        gameRow("Favorites", games: hosts.favoriteGames.filter { !$0.isRunning })
+    }
+
+    @ViewBuilder
     private var recents: some View {
-        let games = hosts.recentGames.filter { !$0.isRunning }
+        // Favorites already have their own row
+        gameRow("Recently Played", games: hosts.recentGames.filter { !$0.isRunning && !$0.isFavorite })
+    }
+
+    @ViewBuilder
+    private func gameRow(_ title: LocalizedStringKey, games: [GameItem]) -> some View {
         if !games.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Recently Played")
+                SectionHeader(title)
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 14) {
                         ForEach(games.prefix(12)) { game in
