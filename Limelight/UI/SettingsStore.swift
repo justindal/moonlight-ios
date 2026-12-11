@@ -134,6 +134,12 @@ final class SettingsStore {
         set { update { UserDefaults.standard.set(newValue, forKey: "metalRenderer") } }
     }
 
+    /// VideoToolbox's ML super resolution, for low-resolution streams. Metal renderer only, iOS and tvOS 26.
+    var superResolution: Bool {
+        get { _ = revision; return UserDefaults.standard.bool(forKey: "superResolution") }
+        set { update { UserDefaults.standard.set(newValue, forKey: "superResolution") } }
+    }
+
     /// MetalFX spatial upscaling when the screen is bigger than the stream. Metal renderer only.
     var metalUpscaling: Bool {
         get { _ = revision; return UserDefaults.standard.bool(forKey: "metalUpscaling") }

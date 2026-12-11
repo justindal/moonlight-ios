@@ -47,6 +47,11 @@ struct SettingsView: View {
                     } label: {
                         SettingsLabel("Renderer", systemImage: "cpu")
                     }
+                    if store.metalRenderer, #available(iOS 26.0, tvOS 26.0, *) {
+                        Toggle(isOn: $store.superResolution) {
+                            SettingsLabel("Super Resolution", systemImage: "sparkles")
+                        }
+                    }
                     #if os(iOS)
                     Toggle(isOn: $store.pictureInPicture) {
                         SettingsLabel("Picture in Picture", systemImage: "pip")
@@ -63,7 +68,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Display")
                 } footer: {
-                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Picture in Picture needs the System renderer. With an external display, the video plays there and this screen keeps touch and controls.")
+                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Super Resolution sharpens a low-resolution stream, like 720p on a slow connection, and works best below 1080p. Picture in Picture needs the System renderer. With an external display, the video plays there and this screen keeps touch and controls.")
                 }
 
                 Section {

@@ -20,6 +20,11 @@
 #include <os/lock.h>
 #include <simd/simd.h>
 
+// The ML super resolution scaler isn't in the simulator SDKs
+#if !TARGET_OS_SIMULATOR
+#define HAS_SUPER_RESOLUTION 1
+#endif
+
 // Compiled at runtime so the build doesn't need the Metal toolchain
 static NSString* const kShaderSource = @
 "#include <metal_stdlib>\n"
@@ -83,6 +88,17 @@ typedef struct {
 
     // MetalFX spatial upscaling, rebuilt when sizes change
     id _scaler;
+    
+    // VideoToolbox super resolution, set up off the render thread because
+    // loading its model takes longer than a frame
+    BOOL _superResolutionRequested;
+    os_unfair_lock _srLock;
+    id _srProcessor;                 // VTFrameProcessor, guarded by _srLock
+    CVPixelBufferPoolRef _srPool;    // guarded by _srLock
+    size_t _srWidth, _srHeight;      // source size the processor was set up for
+    OSType _srFormat;
+    _Atomic BOOL _srPreparing;
+    int64_t _srFrameIndex;
     id<MTLTexture> _scalerInput;
     id<MTLTexture> _scalerOutput;
 }
@@ -102,6 +118,8 @@ typedef struct {
     _queue = [_device newCommandQueue];
     _frameRate = frameRate;
     _upscalingRequested = upscaling;
+    _superResolutionRequested = [[NSUserDefaults standardUserDefaults] boolForKey:@"superResolution"];
+    _srLock = OS_UNFAIR_LOCK_INIT;
     _mailboxLock = OS_UNFAIR_LOCK_INIT;
 
     NSError* error;
@@ -352,6 +370,152 @@ static OSType outputPixelFormat(CMVideoFormatDescriptionRef format)
         _renderThread = nil;
     }
     [self invalidateSession];
+    [self endSuperResolution];
+}
+
+- (void)endSuperResolution
+{
+    os_unfair_lock_lock(&_srLock);
+    id processor = _srProcessor;
+    CVPixelBufferPoolRef pool = _srPool;
+    _srProcessor = nil;
+    _srPool = NULL;
+    os_unfair_lock_unlock(&_srLock);
+#if HAS_SUPER_RESOLUTION
+    if (@available(iOS 26.0, tvOS 26.0, *)) {
+        [(VTFrameProcessor*)processor endSession];
+    }
+#endif
+    if (pool != NULL) {
+        CVPixelBufferPoolRelease(pool);
+    }
+}
+
+// Starts a super resolution session for this source size on a background queue
+- (void)prepareSuperResolutionForFrame:(CVPixelBufferRef)frame drawableSize:(CGSize)drawableSize
+{
+#if HAS_SUPER_RESOLUTION
+    if (@available(iOS 26.0, tvOS 26.0, *)) {
+        size_t width = CVPixelBufferGetWidth(frame), height = CVPixelBufferGetHeight(frame);
+        OSType format = CVPixelBufferGetPixelFormatType(frame);
+        if (_srPreparing || (width == _srWidth && height == _srHeight && format == _srFormat)) {
+            return;
+        }
+        _srPreparing = YES;
+        _srWidth = width;
+        _srHeight = height;
+        _srFormat = format;
+        [self endSuperResolution];
+        
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            [self startSuperResolutionWidth:width height:height format:format target:drawableSize.width / width];
+            self->_srPreparing = NO;
+        });
+    }
+#endif
+}
+
+#if HAS_SUPER_RESOLUTION
+- (void)startSuperResolutionWidth:(size_t)width height:(size_t)height format:(OSType)format target:(double)target API_AVAILABLE(ios(26.0), tvos(26.0))
+{
+    if (!VTLowLatencySuperResolutionScalerConfiguration.isSupported) {
+        Log(LOG_W, @"Super resolution isn't supported on this device");
+        return;
+    }
+    
+    // The smallest scale that fills the screen, or the biggest one there is
+    NSArray<NSNumber*>* factors = [VTLowLatencySuperResolutionScalerConfiguration supportedScaleFactorsForFrameWidth:width frameHeight:height];
+    float scale = 0;
+    for (NSNumber* factor in [factors sortedArrayUsingSelector:@selector(compare:)]) {
+        scale = factor.floatValue;
+        if (scale >= target) {
+            break;
+        }
+    }
+    if (scale <= 1) {
+        Log(LOG_W, @"Super resolution can't scale %zux%zu", width, height);
+        return;
+    }
+    
+    VTLowLatencySuperResolutionScalerConfiguration* config =
+        [[VTLowLatencySuperResolutionScalerConfiguration alloc] initWithFrameWidth:width frameHeight:height scaleFactor:scale];
+    if (![config.frameSupportedPixelFormats containsObject:@(format)]) {
+        Log(LOG_W, @"Super resolution doesn't take pixel format %08x", (unsigned)format);
+        return;
+    }
+    
+    VTFrameProcessor* processor = [[VTFrameProcessor alloc] init];
+    NSError* error;
+    if (![processor startSessionWithConfiguration:config error:&error]) {
+        Log(LOG_W, @"Super resolution failed to start: %@", error);
+        return;
+    }
+    
+    NSMutableDictionary* attributes = [config.destinationPixelBufferAttributes mutableCopy];
+    attributes[(__bridge NSString*)kCVPixelBufferWidthKey] = @((size_t)(width * scale));
+    attributes[(__bridge NSString*)kCVPixelBufferHeightKey] = @((size_t)(height * scale));
+    attributes[(__bridge NSString*)kCVPixelBufferPixelFormatTypeKey] = @(format);
+    attributes[(__bridge NSString*)kCVPixelBufferMetalCompatibilityKey] = @YES;
+    attributes[(__bridge NSString*)kCVPixelBufferIOSurfacePropertiesKey] = @{};
+    CVPixelBufferPoolRef pool = NULL;
+    if (CVPixelBufferPoolCreate(kCFAllocatorDefault, NULL, (__bridge CFDictionaryRef)attributes, &pool) != kCVReturnSuccess) {
+        Log(LOG_W, @"Super resolution couldn't make output buffers");
+        [processor endSession];
+        return;
+    }
+    
+    Log(LOG_I, @"Super resolution scaling %zux%zu by %.1fx", width, height, scale);
+    os_unfair_lock_lock(&_srLock);
+    _srProcessor = processor;
+    _srPool = pool;
+    os_unfair_lock_unlock(&_srLock);
+}
+#endif
+
+// Encodes super resolution of the frame into the command buffer. Returns the
+// bigger frame (retained) or NULL when super resolution isn't running.
+- (CVPixelBufferRef)superResolveFrame:(CVPixelBufferRef)frame commandBuffer:(id<MTLCommandBuffer>)commandBuffer drawableSize:(CGSize)drawableSize CF_RETURNS_RETAINED
+{
+#if HAS_SUPER_RESOLUTION
+    if (@available(iOS 26.0, tvOS 26.0, *)) {
+        if (!_superResolutionRequested || drawableSize.width <= CVPixelBufferGetWidth(frame)) {
+            return NULL;
+        }
+        [self prepareSuperResolutionForFrame:frame drawableSize:drawableSize];
+        
+        os_unfair_lock_lock(&_srLock);
+        VTFrameProcessor* processor = _srProcessor;
+        CVPixelBufferPoolRef pool = _srPool;
+        if (pool != NULL) CVPixelBufferPoolRetain(pool);
+        os_unfair_lock_unlock(&_srLock);
+        if (processor == nil || pool == NULL || CVPixelBufferGetWidth(frame) != _srWidth || CVPixelBufferGetHeight(frame) != _srHeight) {
+            if (pool != NULL) CVPixelBufferPoolRelease(pool);
+            return NULL;
+        }
+        
+        CVPixelBufferRef output = NULL;
+        CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &output);
+        CVPixelBufferPoolRelease(pool);
+        if (output == NULL) {
+            return NULL;
+        }
+        // Keep the color matrix and HDR tags for the color conversion
+        CVBufferPropagateAttachments(frame, output);
+        
+        CMTime time = CMTimeMake(_srFrameIndex++, 1000);
+        VTFrameProcessorFrame* source = [[VTFrameProcessorFrame alloc] initWithBuffer:frame presentationTimeStamp:time];
+        VTFrameProcessorFrame* destination = [[VTFrameProcessorFrame alloc] initWithBuffer:output presentationTimeStamp:time];
+        if (source == nil || destination == nil) {
+            CVPixelBufferRelease(output);
+            return NULL;
+        }
+        VTLowLatencySuperResolutionScalerParameters* parameters =
+            [[VTLowLatencySuperResolutionScalerParameters alloc] initWithSourceFrame:source destinationFrame:destination];
+        [processor processWithCommandBuffer:commandBuffer parameters:parameters];
+        return output;
+    }
+#endif
+    return NULL;
 }
 
 static BOOL isTenBit(OSType format)
@@ -522,6 +686,18 @@ static CscParams cscParamsForFrame(CVPixelBufferRef frame)
         return;
     }
 
+    id<MTLCommandBuffer> commandBuffer = [_queue commandBuffer];
+    CGSize drawableSize = CGSizeMake(drawable.texture.width, drawable.texture.height);
+    CVPixelBufferRef superResolved = [self superResolveFrame:frame commandBuffer:commandBuffer drawableSize:drawableSize];
+    if (superResolved != NULL) {
+        // Draw the bigger frame, and keep the original alive until the GPU is done
+        CVPixelBufferRef original = frame;
+        [commandBuffer addCompletedHandler:^(id<MTLCommandBuffer> buffer) {
+            CVPixelBufferRelease(original);
+        }];
+        frame = superResolved;
+    }
+
     BOOL tenBit = isTenBit(CVPixelBufferGetPixelFormatType(frame));
     CVMetalTextureRef lumaHolder = NULL, chromaHolder = NULL;
     id<MTLTexture> luma = [self texture:frame plane:0 format:tenBit ? MTLPixelFormatR16Unorm : MTLPixelFormatR8Unorm holder:&lumaHolder];
@@ -530,12 +706,13 @@ static CscParams cscParamsForFrame(CVPixelBufferRef frame)
         if (lumaHolder) CFRelease(lumaHolder);
         if (chromaHolder) CFRelease(chromaHolder);
         CVPixelBufferRelease(frame);
+        // Still commit, so any super resolution work and its cleanup run
+        [commandBuffer commit];
         return;
     }
 
     CscParams csc = cscParamsForFrame(frame);
-    BOOL upscale = [self prepareScalerFrom:luma to:CGSizeMake(drawable.texture.width, drawable.texture.height)];
-    id<MTLCommandBuffer> commandBuffer = [_queue commandBuffer];
+    BOOL upscale = [self prepareScalerFrom:luma to:drawableSize];
 
     MTLRenderPassDescriptor* pass = [MTLRenderPassDescriptor renderPassDescriptor];
     pass.colorAttachments[0].texture = upscale ? _scalerInput : drawable.texture;
