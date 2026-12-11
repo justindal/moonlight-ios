@@ -7,6 +7,7 @@
 //
 
 #import "StreamManager.h"
+#import "StreamOverlay.h"
 #import "CryptoManager.h"
 #import "HttpManager.h"
 #import "Utils.h"
@@ -145,6 +146,35 @@
     
     *sessionUrl = [resumeResp getStringTag:@"sessionUrl0"];
     return TRUE;
+}
+
+- (NSInteger) likelyProblemCause {
+    video_stats_t stats;
+    if (!_connection || ![_connection getVideoStats:&stats] || stats.totalFrames == 0) {
+        return StreamProblemCauseNetwork;
+    }
+
+    float interval = stats.endTime - stats.startTime;
+    double frameTimeMs = 1000.0 / MAX(_config.frameRate, 1);
+    double droppedPercent = interval > 0 ? stats.networkDroppedFrames / interval : 0;
+
+    // Lost frames point at the network, whatever else is slow
+    if (droppedPercent >= 2) {
+        return StreamProblemCauseNetwork;
+    }
+    if (stats.framesWithHostProcessingLatency != 0) {
+        double hostMs = (double)stats.totalHostProcessingLatency / stats.framesWithHostProcessingLatency / 10.0;
+        if (hostMs > frameTimeMs) {
+            return StreamProblemCauseComputer;
+        }
+    }
+    if (stats.framesWithQueueDelay != 0) {
+        double queueMs = (double)stats.totalQueueDelayUs / stats.framesWithQueueDelay / 1000.0;
+        if (queueMs > frameTimeMs) {
+            return StreamProblemCauseDevice;
+        }
+    }
+    return StreamProblemCauseNetwork;
 }
 
 - (NSString*) getStatsOverlayText {

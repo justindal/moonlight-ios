@@ -9,6 +9,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// Where a poor stream is most likely going wrong.
+typedef NS_ENUM(NSInteger, StreamProblemCause) {
+    StreamProblemCauseNetwork = 0,
+    // The PC takes too long to capture and encode frames
+    StreamProblemCauseComputer = 1,
+    // This device takes too long to decode and show frames
+    StreamProblemCauseDevice = 2,
+};
+
 // What the stream overlay can ask the stream to do. StreamFrameViewController implements it.
 @protocol StreamOverlayActions <NSObject>
 
@@ -56,7 +65,7 @@ NS_ASSUME_NONNULL_BEGIN
 // A running stream ended with an error. The stream goes away and the app shows the message.
 - (void)connectionEndedWithTitle:(NSString*)title message:(NSString*)message;
 - (void)updateStats:(nullable NSString*)text;
-- (void)connectionQualityChanged:(BOOL)poor;
+- (void)connectionQualityChanged:(BOOL)poor cause:(StreamProblemCause)cause;
 - (void)openMenu;
 // The stream went into or out of Picture in Picture
 - (void)pictureInPictureChanged:(BOOL)active NS_SWIFT_NAME(pictureInPictureChanged(_:));

@@ -78,6 +78,10 @@ final class HostStore: NSObject {
     var banner: AlertMessage?
     /// The name of the stream profile a PC uses, for the stream menu.
     @ObservationIgnored var profileName: ((GameItem) -> String?)?
+    /// Lowers the bitrate a game streams with, for next time. Returns the new bitrate in kbps.
+    @ObservationIgnored var lowerBitrate: ((GameItem) -> Int?)?
+    /// Bumped when a stream ends, so its PC's page shows how it went.
+    private(set) var lastStreamEnded = Date.distantPast
     /// A game whose options sheet is showing.
     var optionsGame: GameItem?
     /// A PC that's being woken, shown as a card until it's online.
@@ -744,12 +748,17 @@ final class HostStore: NSObject {
         session.onWake = { [weak self] in
             self?.wake(game.hostID)
         }
+        session.onLowerBitrate = { [weak self] in
+            self?.lowerBitrate?(game)
+        }
         session.onEndedWithError = { [weak self] title, message in
             self?.banner = AlertMessage(title: title, message: message)
         }
 
         let stream = StreamConfigurationBuilder.streamViewController(with: config, overlay: session) { [weak self] in
             guard let self else { return }
+            session.report.save(hostID: game.hostID)
+            self.lastStreamEnded = .now
             self.isStreaming = false
             self.startDiscovery()
         }

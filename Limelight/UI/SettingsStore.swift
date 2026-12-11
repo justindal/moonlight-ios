@@ -245,6 +245,17 @@ final class SettingsStore {
 
     private static let gameProfilesKey = "gameProfiles"
 
+    /// Lowers the bitrate of the profile a game streams with to about 70%, and returns the new bitrate in kbps.
+    func lowerBitrate(hostID: String, gameID: String) -> Int? {
+        refresh()
+        guard let profile = streamingProfile(hostID: hostID, gameID: gameID) else { return nil }
+        let target = Int32(Double(profile.bitrate) * 0.7)
+        let lowered = Bitrate.steps.last { $0 <= target } ?? Bitrate.steps[0]
+        guard lowered < profile.bitrate else { return nil }
+        update { profile.bitrate = lowered }
+        return Int(lowered)
+    }
+
     func host(withUUID uuid: String) -> Host? {
         hosts.first { $0.uuid == uuid }
     }

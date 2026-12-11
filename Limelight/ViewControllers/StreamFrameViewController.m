@@ -723,8 +723,9 @@
     Log(LOG_W, @"Connection status update: %d", status);
     
     if (self.overlay != nil) {
+        StreamProblemCause cause = status == CONN_STATUS_POOR ? [self->_streamMan likelyProblemCause] : StreamProblemCauseNetwork;
         dispatch_async(dispatch_get_main_queue(), ^{
-            [self.overlay connectionQualityChanged:status == CONN_STATUS_POOR];
+            [self.overlay connectionQualityChanged:status == CONN_STATUS_POOR cause:cause];
         });
         return;
     }

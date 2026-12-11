@@ -36,6 +36,16 @@
         }
       }
     },
+    "%@ · %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · %3$@"
+          }
+        }
+      }
+    },
     "%@. Just for this launch." : {
 
     },
@@ -176,6 +186,9 @@
 
     },
     "Close Menu" : {
+
+    },
+    "Close other apps on the PC, or lower the resolution or frame rate." : {
 
     },
     "Codecs" : {
@@ -427,6 +440,9 @@
     "LB" : {
 
     },
+    "Last Stream" : {
+
+    },
     "Left Stick" : {
 
     },
@@ -440,6 +456,12 @@
 
     },
     "Looking for PCs…" : {
+
+    },
+    "Lower Bitrate Next Time" : {
+
+    },
+    "Lower the resolution or frame rate, or turn off the Metal renderer." : {
 
     },
     "MAC Address" : {
@@ -475,6 +497,9 @@
     "Mouse" : {
 
     },
+    "Move closer to the router, use 5 GHz Wi-Fi or Ethernet, or lower the bitrate." : {
+
+    },
     "Multiple Controllers" : {
 
     },
@@ -490,7 +515,13 @@
     "Network Test" : {
 
     },
+    "Network trouble for %@" : {
+
+    },
     "New Profile" : {
+
+    },
+    "Next stream uses %@ Mbps." : {
 
     },
     "No Games Yet" : {
@@ -640,6 +671,9 @@
     "Play the games on your PC from this device, at home or away." : {
 
     },
+    "Played smoothly" : {
+
+    },
     "Playing" : {
 
     },
@@ -660,9 +694,6 @@
       }
     },
     "Plays the Game" : {
-
-    },
-    "Poor connection to the PC" : {
 
     },
     "Profile" : {
@@ -779,9 +810,6 @@
     "Simple" : {
 
     },
-    "Slow connection. Try a lower bitrate." : {
-
-    },
     "Smoother video for a little more latency." : {
 
     },
@@ -860,10 +888,16 @@
     "Test Network" : {
 
     },
+    "The PC couldn't keep up for %@" : {
+
+    },
     "The PC didn't come online in time." : {
 
     },
     "The PC is offline. Wake it and try again." : {
+
+    },
+    "The PC is struggling to keep up" : {
 
     },
     "The PC won't switch to a custom resolution by itself; set it on the PC while in game. [Learn more](https://moonlight-stream.org/custom-resolution)" : {
@@ -876,6 +910,12 @@
 
     },
     "This device can't play HDR video." : {
+
+    },
+    "This device couldn't keep up for %@" : {
+
+    },
+    "This device is struggling to keep up" : {
 
     },
     "This network doesn't appear to block Moonlight. If you still can't connect, check your PC's firewall." : {
@@ -1021,6 +1061,9 @@
 
     },
     "Your games will show up in a moment." : {
+
+    },
+    "Your network is dropping frames" : {
 
     },
     "Your whole library" : {

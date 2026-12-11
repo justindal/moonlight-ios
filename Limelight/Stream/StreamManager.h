@@ -17,4 +17,7 @@
 
 - (NSString*) getStatsOverlayText;
 
+// What's most likely behind a poor connection, as a StreamProblemCause.
+- (NSInteger) likelyProblemCause;
+
 @end

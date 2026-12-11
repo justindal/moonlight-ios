@@ -57,6 +57,59 @@ struct StreamOverlayView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(12)
                 .allowsHitTesting(false)
+
+            ConnectionProblemBanner(session: session)
+                .opacity(session.isMenuOpen ? 0 : 1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(12)
+        }
+    }
+}
+
+// MARK: - Connection problems
+
+/// Says what's making the stream poor, and after it keeps happening on the network, offers a lower bitrate next time.
+private struct ConnectionProblemBanner: View {
+    let session: StreamSession
+
+    private var offersLowerBitrate: Bool {
+        session.problemCause == .network && session.poorCount >= 3 && session.onLowerBitrate != nil && session.info.bitrateKbps > 2000
+    }
+
+    var body: some View {
+        if session.isConnectionPoor {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(session.problemCause.problem, systemImage: icon)
+                    .font(.caption.weight(.semibold))
+                if let kbps = session.loweredBitrateKbps {
+                    Text("Next stream uses \(Bitrate.formatted(Int32(kbps))) Mbps.")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.8))
+                } else if offersLowerBitrate {
+                    Button("Lower Bitrate Next Time") {
+                        session.lowerBitrateNextTime()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.borderedProminent)
+                    .tint(.moonlightAccent)
+                    .foregroundStyle(.black)
+                    .controlSize(.small)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: 260, alignment: .leading)
+            .streamGlass(cornerRadius: 14)
+            .foregroundStyle(.white)
+            .transition(.opacity)
+        }
+    }
+
+    private var icon: String {
+        switch session.problemCause {
+        case .computer: "desktopcomputer.trianglebadge.exclamationmark"
+        case .device: "exclamationmark.triangle"
+        default: "wifi.exclamationmark"
         }
     }
 }
@@ -500,14 +553,6 @@ private struct StatsHUD: View {
                 }
             }
 
-            if session.isConnectionPoor {
-                Label(session.info.bitrateKbps > 5000 ? "Slow connection. Try a lower bitrate." : "Poor connection to the PC", systemImage: "wifi.exclamationmark")
-                    .font(.caption.weight(.medium))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .streamGlass(cornerRadius: 14)
-                    .transition(.opacity)
-            }
         }
         .foregroundStyle(.white)
     }

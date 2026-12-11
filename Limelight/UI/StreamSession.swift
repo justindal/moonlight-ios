@@ -51,6 +51,17 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
     private(set) var hasVideo = false
     private(set) var statsText: String?
     private(set) var isConnectionPoor = false
+    /// Where the trouble most likely is, while the connection is poor.
+    private(set) var problemCause = StreamProblemCause.network
+    /// How many times the connection turned poor this stream.
+    private(set) var poorCount = 0
+    /// The bitrate the next stream will use, once the user lowered it from the banner.
+    private(set) var loweredBitrateKbps: Int?
+    /// Lowers the profile's bitrate for next time and returns the new one, in kbps.
+    @ObservationIgnored var onLowerBitrate: (() -> Int?)?
+    @ObservationIgnored private var poorSince: Date?
+    @ObservationIgnored private var poorDuration: TimeInterval = 0
+    @ObservationIgnored private var causeCounts: [StreamProblemCause: Int] = [:]
     var statsMode: StatsMode {
         didSet {
             actions?.setStatsVisible(statsMode != .off)
@@ -156,8 +167,36 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
         statsText = text
     }
 
-    func connectionQualityChanged(_ poor: Bool) {
+    func connectionQualityChanged(_ poor: Bool, cause: StreamProblemCause) {
+        if poor, !isConnectionPoor {
+            poorCount += 1
+            poorSince = .now
+            causeCounts[cause, default: 0] += 1
+        } else if !poor, let poorSince {
+            poorDuration += Date.now.timeIntervalSince(poorSince)
+            self.poorSince = nil
+        }
+        if poor { problemCause = cause }
         withAnimation { isConnectionPoor = poor }
+    }
+
+    func lowerBitrateNextTime() {
+        guard let kbps = onLowerBitrate?() else { return }
+        withAnimation { loweredBitrateKbps = kbps }
+    }
+
+    /// How the stream went, saved for the PC's page when it ends.
+    var report: StreamReport {
+        let now = Date.now
+        let poor = poorDuration + (poorSince.map { now.timeIntervalSince($0) } ?? 0)
+        return StreamReport(
+            date: now,
+            gameName: info.gameName,
+            duration: phase == .streaming ? now.timeIntervalSince(streamStart) : 0,
+            poorDuration: poor,
+            poorCount: poorCount,
+            cause: causeCounts.max { $0.value < $1.value }?.key.rawValue
+        )
     }
 
     private func refreshControlsMode() {
@@ -365,3 +404,57 @@ enum StreamActivityControl {
     }
 }
 #endif
+
+/// How a PC's last stream went, shown on its page.
+struct StreamReport: Codable {
+    let date: Date
+    let gameName: String
+    let duration: TimeInterval
+    let poorDuration: TimeInterval
+    let poorCount: Int
+    /// A StreamProblemCause, when the connection was poor.
+    let cause: Int?
+
+    var hadTrouble: Bool { poorCount > 0 && poorDuration >= 5 }
+
+    private static func key(_ hostID: String) -> String { "lastStream.\(hostID)" }
+
+    static func load(hostID: String) -> StreamReport? {
+        UserDefaults.standard.data(forKey: key(hostID)).flatMap { try? JSONDecoder().decode(StreamReport.self, from: $0) }
+    }
+
+    func save(hostID: String) {
+        // Streams that never got going say nothing about the connection
+        guard duration >= 10 else { return }
+        UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key(hostID))
+    }
+}
+
+extension StreamProblemCause {
+    /// What's wrong, said for the person playing.
+    var problem: String {
+        switch self {
+        case .computer: String(localized: "The PC is struggling to keep up")
+        case .device: String(localized: "This device is struggling to keep up")
+        default: String(localized: "Your network is dropping frames")
+        }
+    }
+
+    /// How long it lasted, for the PC's page.
+    func summary(for duration: String) -> String {
+        switch self {
+        case .computer: String(localized: "The PC couldn't keep up for \(duration)")
+        case .device: String(localized: "This device couldn't keep up for \(duration)")
+        default: String(localized: "Network trouble for \(duration)")
+        }
+    }
+
+    /// What to change to help.
+    var advice: String {
+        switch self {
+        case .computer: String(localized: "Close other apps on the PC, or lower the resolution or frame rate.")
+        case .device: String(localized: "Lower the resolution or frame rate, or turn off the Metal renderer.")
+        default: String(localized: "Move closer to the router, use 5 GHz Wi-Fi or Ethernet, or lower the bitrate.")
+        }
+    }
+}

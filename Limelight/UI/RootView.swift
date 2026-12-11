@@ -151,6 +151,9 @@ struct RootView: View {
                 settings.refresh()
                 return settings.streamingProfile(hostID: game.hostID, gameID: game.id)?.name
             }
+            hosts.lowerBitrate = { [settings] game in
+                settings.lowerBitrate(hostID: game.hostID, gameID: game.id)
+            }
         }
         .alert(item: $hosts.alert) { alert in
             Alert(title: Text(alert.title), message: Text(alert.message))

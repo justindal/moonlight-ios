@@ -61,6 +61,7 @@ struct PCDetailView: View {
             }
 
             profileSection
+            lastStreamSection
 
             Section("Connection") {
                 if let address = host.activeAddress {
@@ -159,6 +160,44 @@ struct PCDetailView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
+    }
+
+    /// How the last stream from this PC went, with advice when it had trouble.
+    @ViewBuilder
+    private var lastStreamSection: some View {
+        let _ = hosts.lastStreamEnded
+        if let report = StreamReport.load(hostID: hostID) {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label {
+                        Text(report.hadTrouble ? problemSummary(report) : String(localized: "Played smoothly"))
+                    } icon: {
+                        Image(systemName: report.hadTrouble ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                            .foregroundStyle(report.hadTrouble ? .orange : .green)
+                    }
+                    Text("\(report.gameName) · \(duration(report.duration)) · \(report.date.formatted(.relative(presentation: .named)))")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if report.hadTrouble, let cause = report.cause.flatMap(StreamProblemCause.init) {
+                        Text(cause.advice)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            } header: {
+                Text("Last Stream")
+            }
+        }
+    }
+
+    private func problemSummary(_ report: StreamReport) -> String {
+        let cause = report.cause.flatMap(StreamProblemCause.init) ?? .network
+        return cause.summary(for: duration(report.poorDuration))
+    }
+
+    private func duration(_ interval: TimeInterval) -> String {
+        Duration.seconds(max(interval, 1)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))
     }
 
     @ViewBuilder
