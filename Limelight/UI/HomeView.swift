@@ -1,0 +1,240 @@
+import SwiftUI
+
+/// What's playing, what was played lately, and the PCs.
+struct HomeView: View {
+    @Environment(HostStore.self) private var hosts
+    @Environment(AppRouter.self) private var router
+    @AppStorage(StartScreen.storageKey) private var startScreen = StartScreen.games.rawValue
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                if hosts.hosts.isEmpty {
+                    emptyState
+                } else if startScreen == StartScreen.computers.rawValue {
+                    computers
+                    nowPlaying
+                    recents
+                } else {
+                    nowPlaying
+                    recents
+                    computers
+                }
+            }
+            .padding(.vertical, 16)
+        }
+        .background(alignment: .top) { backdrop }
+        .navigationTitle("Home")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    router.isAddingPC = true
+                } label: {
+                    Label("Add PC", systemImage: "plus")
+                }
+            }
+        }
+    }
+
+    // MARK: Sections
+
+    @ViewBuilder
+    private var nowPlaying: some View {
+        if let game = hosts.runningGames.first {
+            NowPlayingCard(game: game)
+                .padding(.horizontal)
+        }
+    }
+
+    @ViewBuilder
+    private var recents: some View {
+        let games = hosts.recentGames.filter { !$0.isRunning }
+        if !games.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader("Recently Played")
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 14) {
+                        ForEach(games.prefix(12)) { game in
+                            Button {
+                                hosts.play(game)
+                            } label: {
+                                GameTile(game: game)
+                                    .frame(width: 120)
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu { GameMenu(game: game) }
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    private var computers: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader("Computers")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) {
+                ForEach(hosts.hosts) { host in
+                    NavigationLink(value: PCRoute(hostID: host.id)) {
+                        HostCard(host: host)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    private var emptyState: some View {
+        ContentUnavailableView {
+            Label("No PCs Yet", systemImage: "desktopcomputer")
+        } description: {
+            Text("Moonlight finds PCs running Sunshine on your network. You can also add one by its address.")
+        } actions: {
+            Button("Add PC") { router.isAddingPC = true }
+                .prominentButtonStyle()
+        }
+        .padding(.top, 80)
+    }
+
+    /// A soft wash of the running game's art behind the top of the screen.
+    @ViewBuilder
+    private var backdrop: some View {
+        if let game = hosts.runningGames.first ?? hosts.recentGames.first {
+            BoxArtView(game: game, cornerRadius: 0)
+                .frame(height: 360)
+                .blur(radius: 60)
+                .opacity(0.45)
+                .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+private struct SectionHeader: View {
+    let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.title3.weight(.semibold))
+            .padding(.horizontal)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The running game, big, with Resume and Quit.
+private struct NowPlayingCard: View {
+    @Environment(HostStore.self) private var hosts
+    let game: GameItem
+    @State private var isQuitting = false
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 16) {
+            BoxArtView(game: game)
+                .aspectRatio(3 / 4, contentMode: .fit)
+                .frame(width: 110)
+                .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Now Playing")
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(Color.moonlightAccent)
+                Text(game.name)
+                    .font(.title2.weight(.bold))
+                    .lineLimit(2)
+                Text(game.hostName)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 10) {
+                    Button {
+                        hosts.play(game)
+                    } label: {
+                        Label("Resume", systemImage: "play.fill")
+                            .padding(.horizontal, 6)
+                    }
+                    .prominentButtonStyle()
+
+                    Button(role: .destructive) {
+                        Task {
+                            isQuitting = true
+                            if !(await hosts.quit(on: game.hostID)) {
+                                hosts.alert = AlertMessage(
+                                    title: String(localized: "Couldn't Quit"),
+                                    message: String(localized: "The game was started on another device, or the PC didn't respond. Quit it on the PC.")
+                                )
+                            }
+                            isQuitting = false
+                        }
+                    } label: {
+                        if isQuitting {
+                            ProgressView()
+                        } else {
+                            Text("Quit")
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(isQuitting)
+                }
+                .padding(.top, 10)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// A PC with its status and a Wake button when it's asleep.
+private struct HostCard: View {
+    @Environment(HostStore.self) private var hosts
+    let host: HostItem
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "desktopcomputer")
+                .font(.title2)
+                .foregroundStyle(host.status == .online ? Color.moonlightAccent : .secondary)
+                .frame(width: 44, height: 44)
+                .background(.quaternary, in: .rect(cornerRadius: 10, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(host.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                HStack(spacing: 8) {
+                    HostStatusLabel(host: host)
+                    if host.isPaired && host.gameCount > 0 {
+                        Text("\(host.gameCount) games")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            if host.status == .offline && host.canWake {
+                Button("Wake") { hosts.wake(host.id) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            } else {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(14)
+        .background(.background.secondary, in: .rect(cornerRadius: 16, style: .continuous))
+        .contentShape(.rect)
+    }
+}

@@ -33,3 +33,11 @@ struct SettingsLabel: View {
         }
     }
 }
+
+extension View {
+    /// A filled accent button. Dark text reads better than white on the gold in both appearances.
+    func prominentButtonStyle() -> some View {
+        buttonStyle(.borderedProminent)
+            .foregroundStyle(.black)
+    }
+}

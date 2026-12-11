@@ -10,7 +10,7 @@
 
 @interface AppDelegate : UIResponder <UIApplicationDelegate>
 
-// Pending home screen quick action, set by SceneDelegate and consumed by MainFrameViewController
+// Pending home screen quick action, set by SceneDelegate and consumed by the root view (MainFrameViewController on tvOS)
 @property (strong, nonatomic) NSString *pcUuidToLoad;
 @property (strong, nonatomic) void (^shortcutCompletionHandler)(BOOL);
 

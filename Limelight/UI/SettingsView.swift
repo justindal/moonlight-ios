@@ -2,13 +2,20 @@ import GameController
 import SwiftUI
 
 struct SettingsView: View {
-    @State private var store = SettingsStore()
+    @State private var store: SettingsStore
     @State private var path: [NSManagedObjectID] = []
+    /// False when shown as a tab rather than a sheet.
+    private let showsDoneButton: Bool
     @AppStorage(StartScreen.storageKey) private var startScreen = StartScreen.games.rawValue
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
     private let device = DeviceCapabilities.current
+
+    init(store: SettingsStore, showsDoneButton: Bool = true) {
+        _store = State(initialValue: store)
+        self.showsDoneButton = showsDoneButton
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -48,10 +55,13 @@ struct SettingsView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                if showsDoneButton {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
                 }
             }
+            .onAppear { store.refresh() }
         }
         .tint(.moonlightAccent)
         .onDisappear { store.save() }
@@ -205,11 +215,3 @@ private struct AboutView: View {
     }
 }
 
-/// Lets the Objective-C UI present the SwiftUI settings.
-@objc final class SettingsViewFactory: NSObject {
-    @MainActor @objc static func makeSettingsViewController() -> UIViewController {
-        let controller = UIHostingController(rootView: SettingsView())
-        controller.modalPresentationStyle = .formSheet
-        return controller
-    }
-}

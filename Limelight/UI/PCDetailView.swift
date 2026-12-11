@@ -1,0 +1,255 @@
+import SwiftUI
+
+/// One PC: its status, games, stream profile and connection details.
+struct PCDetailView: View {
+    let hostID: String
+
+    @Environment(HostStore.self) private var hosts
+    @Environment(SettingsStore.self) private var settings
+    @Environment(\.dismiss) private var dismiss
+    @State private var isQuitting = false
+    @State private var isTesting = false
+    @State private var confirmsRemove = false
+    @State private var testResult: AlertMessage?
+
+    private let columns = [GridItem(.adaptive(minimum: 96, maximum: 150), spacing: 14, alignment: .top)]
+
+    var body: some View {
+        if let host = hosts.host(hostID) {
+            content(host)
+        } else {
+            ContentUnavailableView("PC Removed", systemImage: "desktopcomputer")
+        }
+    }
+
+    private func content(_ host: HostItem) -> some View {
+        Form {
+            Section {
+                header(host)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+            }
+
+            let games = hosts.games(on: hostID).filter { !$0.isHidden }
+            if host.isPaired && !games.isEmpty {
+                Section("Games") {
+                    LazyVGrid(columns: columns, spacing: 16) {
+                        ForEach(games) { game in
+                            Button {
+                                hosts.play(game)
+                            } label: {
+                                GameTile(game: game, showsHost: false)
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu { GameMenu(game: game) }
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+            }
+
+            profileSection
+
+            Section("Connection") {
+                if let address = host.activeAddress {
+                    LabeledContent("Address", value: address)
+                }
+                if let local = host.localAddress, local != host.activeAddress {
+                    LabeledContent("Local", value: local)
+                }
+                if let external = host.externalAddress, external != host.activeAddress {
+                    LabeledContent("Remote", value: external)
+                }
+                if let ipv6 = host.ipv6Address, ipv6 != host.activeAddress {
+                    LabeledContent("IPv6", value: ipv6)
+                }
+                if host.httpsPort != 0 {
+                    LabeledContent("HTTPS Port", value: String(host.httpsPort))
+                }
+                if host.canWake, let mac = host.mac {
+                    LabeledContent("MAC Address", value: mac)
+                }
+                Button {
+                    Task {
+                        isTesting = true
+                        testResult = await hosts.testNetwork()
+                        isTesting = false
+                    }
+                } label: {
+                    HStack {
+                        Text("Test Network")
+                        if isTesting {
+                            Spacer()
+                            ProgressView()
+                        }
+                    }
+                }
+                .disabled(isTesting)
+            }
+
+            if host.status == .online {
+                Section("Host") {
+                    LabeledContent("Software", value: host.isNvidia ? "GeForce Experience" : "Sunshine")
+                    LabeledContent("Codecs", value: codecs(host.codecSupport))
+                    LabeledContent("HDR", value: host.codecSupport & Codec.tenBit != 0 ? String(localized: "Supported") : String(localized: "Not Supported"))
+                }
+            }
+
+            Section {
+                Button("Remove PC", role: .destructive) {
+                    confirmsRemove = true
+                }
+            }
+        }
+        .navigationTitle(host.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .alert(item: $testResult) { result in
+            Alert(title: Text(result.title), message: Text(result.message))
+        }
+        .confirmationDialog("Remove \(host.name)?", isPresented: $confirmsRemove, titleVisibility: .visible) {
+            Button("Remove PC", role: .destructive) {
+                hosts.remove(hostID)
+                dismiss()
+            }
+        } message: {
+            Text("You'll need to pair with it again to stream.")
+        }
+        .onAppear { settings.refresh() }
+    }
+
+    // MARK: Header
+
+    private func header(_ host: HostItem) -> some View {
+        VStack(spacing: 14) {
+            Image(systemName: "desktopcomputer")
+                .font(.system(size: 44, weight: .light))
+                .foregroundStyle(host.status == .online ? Color.moonlightAccent : .secondary)
+                .frame(width: 88, height: 88)
+                .background(.background.secondary, in: .rect(cornerRadius: 22, style: .continuous))
+
+            VStack(spacing: 4) {
+                Text(host.name)
+                    .font(.title2.weight(.bold))
+                HostStatusLabel(host: host)
+                if let game = hosts.runningGame(on: hostID) {
+                    Text("Playing \(game.name)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            primaryActions(host)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private func primaryActions(_ host: HostItem) -> some View {
+        HStack(spacing: 10) {
+            switch host.status {
+            case .offline:
+                if host.canWake {
+                    Button {
+                        hosts.wake(hostID)
+                    } label: {
+                        Label("Wake PC", systemImage: "power")
+                            .frame(minWidth: 140)
+                    }
+                    .prominentButtonStyle()
+                } else {
+                    Text("Wake on LAN isn't available for this PC.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            case .online where !host.isPaired:
+                Button {
+                    hosts.pair(hostID)
+                } label: {
+                    Label("Pair", systemImage: "link")
+                        .frame(minWidth: 140)
+                }
+                .prominentButtonStyle()
+            case .online:
+                if let game = hosts.runningGame(on: hostID) {
+                    Button {
+                        hosts.play(game)
+                    } label: {
+                        Label("Resume", systemImage: "play.fill")
+                            .frame(minWidth: 110)
+                    }
+                    .prominentButtonStyle()
+
+                    Button(role: .destructive) {
+                        Task {
+                            isQuitting = true
+                            if !(await hosts.quit(on: hostID)) {
+                                hosts.alert = AlertMessage(
+                                    title: String(localized: "Couldn't Quit"),
+                                    message: String(localized: "The game was started on another device, or the PC didn't respond. Quit it on the PC.")
+                                )
+                            }
+                            isQuitting = false
+                        }
+                    } label: {
+                        if isQuitting { ProgressView() } else { Text("Quit Game") }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(isQuitting)
+                }
+            case .unknown:
+                ProgressView()
+            }
+        }
+        .controlSize(.large)
+    }
+
+    // MARK: Profile
+
+    @ViewBuilder
+    private var profileSection: some View {
+        if let host = settings.host(withUUID: hostID) {
+            // Reading through the store keeps the picker in step with changes
+            let _ = settings.effectiveProfile(for: host)
+            Section {
+                Picker(selection: profileBinding(host)) {
+                    Text("Default (\(settings.defaultProfile?.name ?? ""))").tag(NSManagedObjectID?.none)
+                    ForEach(settings.profiles, id: \.objectID) { profile in
+                        Text(profile.name ?? "").tag(Optional(profile.objectID))
+                    }
+                } label: {
+                    SettingsLabel("Stream Profile", systemImage: "bolt.fill")
+                }
+            } footer: {
+                Text("Edit profiles in Settings.")
+            }
+        }
+    }
+
+    private func profileBinding(_ host: Host) -> Binding<NSManagedObjectID?> {
+        Binding {
+            host.streamProfile?.objectID
+        } set: { id in
+            settings.setProfile(settings.profiles.first { $0.objectID == id }, for: host)
+        }
+    }
+
+    // MARK: Codecs
+
+    private enum Codec {
+        static let h264: Int32 = 0x1
+        static let hevc: Int32 = 0x100
+        static let hevcMain10: Int32 = 0x200
+        static let av1: Int32 = 0x10000
+        static let av1Main10: Int32 = 0x20000
+        static let tenBit = hevcMain10 | av1Main10
+    }
+
+    private func codecs(_ support: Int32) -> String {
+        var names: [String] = []
+        if support & Codec.h264 != 0 { names.append("H.264") }
+        if support & (Codec.hevc | Codec.hevcMain10) != 0 { names.append("HEVC") }
+        if support & (Codec.av1 | Codec.av1Main10) != 0 { names.append("AV1") }
+        return names.isEmpty ? "H.264" : names.formatted(.list(type: .and, width: .narrow))
+    }
+}

@@ -43,6 +43,11 @@ final class SettingsStore {
         reload()
     }
 
+    /// Fetches again, to pick up PCs added since the store was made.
+    func refresh() {
+        reload()
+    }
+
     private func reload() {
         let profileRequest = NSFetchRequest<StreamProfile>(entityName: "StreamProfile")
         profileRequest.sortDescriptors = [NSSortDescriptor(key: "sortOrder", ascending: true)]
@@ -122,6 +127,15 @@ final class SettingsStore {
     func effectiveProfile(for host: Host) -> StreamProfile? {
         _ = revision
         return host.streamProfile ?? defaultProfile
+    }
+
+    func host(withUUID uuid: String) -> Host? {
+        hosts.first { $0.uuid == uuid }
+    }
+
+    /// Sets the profile a PC streams with. Nil means the default profile.
+    func setProfile(_ profile: StreamProfile?, for host: Host) {
+        update { host.streamProfile = profile }
     }
 
     func hosts(using profile: StreamProfile) -> [Host] {

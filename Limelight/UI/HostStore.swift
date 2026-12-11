@@ -45,7 +45,7 @@ struct PairingSession: Identifiable, Equatable {
         case failed(String)
     }
 
-    let id = UUID()
+    var id: String { hostID }
     let hostID: String
     let hostName: String
     var phase: Phase
@@ -73,6 +73,7 @@ final class HostStore: NSObject {
     @ObservationIgnored private var clientCert: Data?
     @ObservationIgnored private var fetchedAppLists: Set<String> = []
     @ObservationIgnored private var isStreaming = false
+    @ObservationIgnored private var pollTask: Task<Void, Never>?
 
     private static let recentsKey = "recentGames"
     private let log = Logger(subsystem: "com.moonlight-stream.Moonlight", category: "Hosts")
@@ -102,7 +103,7 @@ final class HostStore: NSObject {
     // MARK: Lifecycle
 
     func startDiscovery() {
-        guard !isStreaming else { return }
+        guard !isStreaming, !isDiscovering else { return }
         discovery.resetDiscoveryState()
         discovery.startDiscovery()
         isDiscovering = true
@@ -110,9 +111,24 @@ final class HostStore: NSObject {
         for host in temporaryHosts.values {
             refreshAppListIfNeeded(host)
         }
+
+        // Discovery workers change hosts in place without a callback, so check on them
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard let self, !Task.isCancelled else { return }
+                for host in self.temporaryHosts.values {
+                    self.refreshAppListIfNeeded(host)
+                }
+                self.publish()
+            }
+        }
     }
 
     func stopDiscovery() {
+        pollTask?.cancel()
+        pollTask = nil
         discovery.stopDiscovery()
         assets.stopRetrieving()
         isDiscovering = false
@@ -161,7 +177,7 @@ final class HostStore: NSObject {
     private func publish() {
         let sorted = temporaryHosts.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
-        hosts = sorted.map { host in
+        let newHosts = sorted.map { host in
             let status: HostItem.Status = switch host.state {
             case .online: .online
             case .offline: .offline
@@ -185,7 +201,7 @@ final class HostStore: NSObject {
             )
         }
 
-        games = sorted.flatMap { host -> [GameItem] in
+        let newGames = sorted.flatMap { host -> [GameItem] in
             let apps = (host.appList as? Set<TemporaryApp>) ?? []
             let running = host.state == .online ? host.currentGame : nil
             return apps.compactMap { app in
@@ -203,7 +219,12 @@ final class HostStore: NSObject {
         }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
-        updateShortcuts()
+        // Assign only on change, so polling doesn't redraw every view
+        if newHosts != hosts { hosts = newHosts }
+        if newGames != games {
+            games = newGames
+            updateShortcuts()
+        }
     }
 
     private func updateShortcuts() {

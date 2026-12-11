@@ -8,6 +8,10 @@
 #import "SceneDelegate.h"
 #import "AppDelegate.h"
 
+#if !TARGET_OS_TV
+#import "Moonlight-Swift.h"
+#endif
+
 @implementation SceneDelegate
 
 + (UIWindow*)activeWindow {
@@ -33,15 +37,12 @@
     }
     UIWindowScene* windowScene = (UIWindowScene*)scene;
 
-#if TARGET_OS_TV
-    NSString* storyboardName = @"Main";
-#else
-    NSString* storyboardName = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad ? @"iPad" : @"iPhone";
-#endif
-    UIStoryboard* storyboard = [UIStoryboard storyboardWithName:storyboardName bundle:nil];
-
     self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
-    self.window.rootViewController = [storyboard instantiateInitialViewController];
+#if TARGET_OS_TV
+    self.window.rootViewController = [[UIStoryboard storyboardWithName:@"Main" bundle:nil] instantiateInitialViewController];
+#else
+    self.window.rootViewController = [RootViewFactory makeRootViewController];
+#endif
     [self.window makeKeyAndVisible];
 
 #if !TARGET_OS_TV
@@ -63,7 +64,7 @@
 }
 
 - (void)queueShortcutItem:(UIApplicationShortcutItem*)shortcutItem completionHandler:(void (^)(BOOL))completionHandler {
-    // MainFrameViewController picks this up when it appears or the app becomes active
+    // The root view picks this up when the scene becomes active
     AppDelegate* appDelegate = (AppDelegate*)UIApplication.sharedApplication.delegate;
     appDelegate.pcUuidToLoad = (NSString*)[shortcutItem.userInfo objectForKey:@"UUID"];
     appDelegate.shortcutCompletionHandler = completionHandler;
