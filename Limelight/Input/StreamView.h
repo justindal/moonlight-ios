@@ -40,6 +40,9 @@
 // False in absolute touch mode, where on-screen controls are off
 - (BOOL) supportsOnScreenControls;
 
+// Crops the video to fill the view instead of letterboxing it
+@property (nonatomic) BOOL fillsScreen;
+
 // Stops sending key presses while the stream menu is open. Key releases still go through.
 @property (nonatomic) BOOL inputPaused;
 

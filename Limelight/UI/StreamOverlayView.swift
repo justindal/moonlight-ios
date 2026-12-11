@@ -289,6 +289,15 @@ private struct StreamMenu: View {
                     MenuRowLabel(title: "Stats", value: statsLabel, systemImage: "chart.bar.xaxis")
                 }
 
+                Menu {
+                    Picker("Video", selection: $session.fillsScreen) {
+                        Text("Fit").tag(false)
+                        Text("Fill").tag(true)
+                    }
+                } label: {
+                    MenuRowLabel(title: "Video", value: session.fillsScreen ? "Fill" : "Fit", systemImage: "aspectratio")
+                }
+
                 if session.controlsMode != nil {
                     Menu {
                         Picker("On-Screen Controls", selection: $session.controlsMode) {

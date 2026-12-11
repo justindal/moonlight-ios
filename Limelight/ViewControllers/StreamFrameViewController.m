@@ -845,6 +845,10 @@
     [_streamView setOnScreenControlsLevel:(OnScreenControlsLevel)level];
 }
 
+- (void)setFillsScreen:(BOOL)fillsScreen {
+    _streamView.fillsScreen = fillsScreen;
+}
+
 - (void)streamMenuShortcutPressed {
     [self.overlay openMenu];
 }

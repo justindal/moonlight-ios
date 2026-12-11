@@ -61,6 +61,14 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
         }
     }
 
+    /// Crops the video to fill the screen. Remembered for the next stream.
+    var fillsScreen = UserDefaults.standard.bool(forKey: "streamFillsScreen") {
+        didSet {
+            UserDefaults.standard.set(fillsScreen, forKey: "streamFillsScreen")
+            actions?.setFillsScreen(fillsScreen)
+        }
+    }
+
     /// Nil when on-screen controls aren't available, such as in absolute touch mode.
     var controlsMode: ControlsMode? {
         didSet {
@@ -109,6 +117,7 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
 
     func connectionStarted() {
         phase = .streaming
+        if fillsScreen { actions?.setFillsScreen(true) }
         revealHandle()
     }
 

@@ -27,6 +27,8 @@ NS_ASSUME_NONNULL_BEGIN
 // Off, Simple or Full, as an OnScreenControlsLevel.
 - (NSInteger)onScreenControlsLevel;
 - (void)setOnScreenControlsLevel:(NSInteger)level;
+// Crops the video to fill the screen instead of letterboxing it.
+- (void)setFillsScreen:(BOOL)fillsScreen;
 
 @end
 

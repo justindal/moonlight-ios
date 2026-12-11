@@ -248,8 +248,16 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     lastLayoutSize = self.bounds.size;
 }
 
+- (void) setFillsScreen:(BOOL)fillsScreen {
+    _fillsScreen = fillsScreen;
+    // The cropped video hangs past the edges in fill mode
+    self.clipsToBounds = YES;
+    [self setNeedsLayout];
+}
+
 - (CGSize) getVideoAreaSize {
-    if (self.bounds.size.width > self.bounds.size.height * streamAspectRatio) {
+    BOOL wider = self.bounds.size.width > self.bounds.size.height * streamAspectRatio;
+    if (wider != self.fillsScreen) {
         return CGSizeMake(self.bounds.size.height * streamAspectRatio, self.bounds.size.height);
     } else {
         return CGSizeMake(self.bounds.size.width, self.bounds.size.width / streamAspectRatio);
@@ -748,15 +756,8 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         }
     }
     
-    // This logic mimics what iOS does with AVLayerVideoGravityResizeAspect
-    CGSize videoSize;
-    CGPoint videoOrigin;
-    if (self.bounds.size.width > self.bounds.size.height * streamAspectRatio) {
-        videoSize = CGSizeMake(self.bounds.size.height * streamAspectRatio, self.bounds.size.height);
-    } else {
-        videoSize = CGSizeMake(self.bounds.size.width, self.bounds.size.width / streamAspectRatio);
-    }
-    videoOrigin = CGPointMake(self.bounds.size.width / 2 - videoSize.width / 2,
+    CGSize videoSize = [self getVideoAreaSize];
+    CGPoint videoOrigin = CGPointMake(self.bounds.size.width / 2 - videoSize.width / 2,
                               self.bounds.size.height / 2 - videoSize.height / 2);
     
     // Move the cursor on the host if no buttons are pressed.
