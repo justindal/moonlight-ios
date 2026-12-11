@@ -46,6 +46,7 @@ struct RootView: View {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
 
     init() {
+        MoonlightTips.configure()
         let hosts = HostStore()
         if !UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") {
             if hosts.hosts.isEmpty {

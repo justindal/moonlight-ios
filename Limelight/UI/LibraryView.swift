@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 
 /// Every game on every paired PC, with search, a PC filter and sorting.
 struct LibraryView: View {
@@ -25,6 +26,9 @@ struct LibraryView: View {
             if visibleGames.isEmpty {
                 emptyState
             } else {
+                TipView(GameMenuTip())
+                    .padding(.horizontal)
+                    .padding(.top, 8)
                 LazyVGrid(columns: columns, spacing: 20) {
                     ForEach(visibleGames) { game in
                         Button {

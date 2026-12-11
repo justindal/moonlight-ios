@@ -1,5 +1,6 @@
 import Observation
 import SwiftUI
+import TipKit
 import UIKit
 
 /// One stream: its launch stages, errors, stats and the stream menu.
@@ -116,6 +117,7 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
 
     func openMenu() {
         guard phase == .streaming else { return }
+        StreamMenuTip().invalidate(reason: .actionPerformed)
         withAnimation(.spring(duration: 0.35)) { isMenuOpen = true }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }

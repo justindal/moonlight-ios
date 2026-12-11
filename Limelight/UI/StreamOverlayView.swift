@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 
 /// Everything drawn over the stream: launch progress, errors, the handle, the stream menu and the stats HUD.
 struct StreamOverlayView: View {
@@ -114,6 +115,9 @@ private struct LaunchView: View {
                     Button("Cancel") { session.disconnect() }
                         .buttonStyle(.bordered)
                         .padding(.top, 4)
+
+                    TipView(StreamMenuTip())
+                        .tipBackground(.ultraThinMaterial)
                 }
                 .frame(maxWidth: 340, alignment: .leading)
             }
