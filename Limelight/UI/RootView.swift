@@ -113,7 +113,11 @@ struct RootView: View {
                 .environment(settings)
         }
         .overlay(alignment: .top) {
-            if let banner = hosts.banner {
+            if let waking = hosts.waking {
+                WakingCard(progress: waking) { hosts.cancelWake() }
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            } else if let banner = hosts.banner {
                 BannerView(message: banner) { hosts.banner = nil }
                     .padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -124,6 +128,7 @@ struct RootView: View {
             }
         }
         .animation(.spring(duration: 0.4), value: hosts.banner?.id)
+        .animation(.spring(duration: 0.4), value: hosts.waking)
         .fullScreenCover(isPresented: $isOnboarding) {
             OnboardingView {
                 hasCompletedOnboarding = true
@@ -221,6 +226,48 @@ private extension View {
 }
 
 /// A message that slides in from the top, such as why a stream ended.
+/// Shows a PC waking up, with how long it's been and a way to stop waiting.
+private struct WakingCard: View {
+    let progress: WakeProgress
+    let cancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ProgressView()
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Waking \(progress.hostName)…")
+                    .font(.subheadline.weight(.semibold))
+                Group {
+                    if let game = progress.game {
+                        Text("\(game.name) starts when it's ready. \(elapsed)")
+                    } else {
+                        Text("This can take up to a minute. \(elapsed)")
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+            }
+            Spacer(minLength: 0)
+            Button("Cancel", action: cancel)
+                .font(.subheadline.weight(.medium))
+                #if os(iOS)
+                .buttonStyle(.borderless)
+                #endif
+        }
+        .padding(14)
+        .frame(maxWidth: 520)
+        .background(.regularMaterial, in: .rect(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
+        .padding(.horizontal)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var elapsed: Text {
+        Text(progress.started, style: .timer)
+    }
+}
+
 private struct BannerView: View {
     let message: AlertMessage
     let dismiss: () -> Void

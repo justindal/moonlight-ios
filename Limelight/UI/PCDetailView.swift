@@ -163,7 +163,7 @@ struct PCDetailView: View {
             case .offline:
                 if host.canWake {
                     Button {
-                        hosts.wake(hostID)
+                        hosts.wakeAndWait(hostID)
                     } label: {
                         Label("Wake PC", systemImage: "power")
                             .frame(minWidth: 140)

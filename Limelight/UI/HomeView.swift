@@ -266,7 +266,7 @@ private struct HostCard: View {
             Spacer(minLength: 0)
 
             if host.status == .offline && host.canWake {
-                Button("Wake") { hosts.wake(host.id) }
+                Button("Wake") { hosts.wakeAndWait(host.id) }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
             } else {

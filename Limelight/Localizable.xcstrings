@@ -7,6 +7,9 @@
     "%@" : {
       "shouldTranslate" : false
     },
+    "%@ Didn't Wake Up" : {
+
+    },
     "%@ Mbps" : {
 
     },
@@ -19,6 +22,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ plays stereo, so %2$@ is mixed down. Headphones with Spatial Audio, like AirPods Pro, play it as surround."
+          }
+        }
+      }
+    },
+    "%@ starts when it's ready. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ starts when it's ready. %2$@"
           }
         }
       }
@@ -145,6 +158,9 @@
 
     },
     "Channels" : {
+
+    },
+    "Check that the PC is plugged in and has Wake-on-LAN turned on in its BIOS and network adapter settings." : {
 
     },
     "Checking…" : {
@@ -856,6 +872,9 @@
     "The game was started on another device, or the PC didn't respond. Quit it on the PC." : {
 
     },
+    "This can take up to a minute. %@" : {
+
+    },
     "This device can't play HDR video." : {
 
     },
@@ -957,6 +976,9 @@
 
     },
     "Wake on LAN isn't available for this PC." : {
+
+    },
+    "Waking %@…" : {
 
     },
     "Website" : {

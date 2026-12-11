@@ -40,6 +40,15 @@ struct GameItem: Identifiable, Hashable {
     let isFavorite: Bool
 }
 
+/// A PC being woken, and the game to play once it's up.
+struct WakeProgress: Equatable {
+    let hostID: String
+    let hostName: String
+    let game: GameItem?
+    let profileUUID: String?
+    let started: Date
+}
+
 /// The state of a pairing attempt, shown by the pairing sheet.
 struct PairingSession: Identifiable, Equatable {
     enum Phase: Equatable {
@@ -71,6 +80,9 @@ final class HostStore: NSObject {
     @ObservationIgnored var profileName: ((GameItem) -> String?)?
     /// A game whose options sheet is showing.
     var optionsGame: GameItem?
+    /// A PC that's being woken, shown as a card until it's online.
+    private(set) var waking: WakeProgress?
+    @ObservationIgnored private var wakeTask: Task<Void, Never>?
 
     /// Set while a stream starts with a profile picked for that launch only.
     static let launchProfileKey = "launchProfileUUID"
@@ -381,8 +393,13 @@ final class HostStore: NSObject {
             return
         }
         guard let game = games.first(where: { $0.id == pending.id }),
-              host(game.hostID)?.status == .online,
               UIApplication.shared.applicationState == .active else { return }
+        if let host = host(game.hostID), host.status == .offline, host.canWake {
+            pendingGame = nil
+            wakeAndWait(game.hostID, thenPlay: game)
+            return
+        }
+        guard host(game.hostID)?.status == .online else { return }
         pendingGame = nil
         play(game)
     }
@@ -482,6 +499,53 @@ final class HostStore: NSObject {
     func wake(_ hostID: String) {
         guard let host = temporaryHosts[hostID] else { return }
         Task.detached { WakeOnLanManager.wake(host) }
+    }
+
+    /// Wakes a PC and waits for it, sending the packet again every 10 seconds, then plays the game if there is one.
+    func wakeAndWait(_ hostID: String, thenPlay game: GameItem? = nil, profileUUID: String? = nil) {
+        guard let host = host(hostID) else { return }
+        waking = WakeProgress(hostID: hostID, hostName: host.name, game: game, profileUUID: profileUUID, started: .now)
+        startDiscovery()
+
+        wakeTask?.cancel()
+        wakeTask = Task { [weak self] in
+            var lastSent = Date.distantPast
+            while !Task.isCancelled {
+                guard let self, let progress = self.waking else { return }
+                if self.host(hostID)?.status == .online {
+                    self.waking = nil
+                    if let game = progress.game {
+                        // Wait for the app list, which can lag the PC coming online
+                        for _ in 0..<10 where self.temporaryApp(game) == nil {
+                            try? await Task.sleep(for: .seconds(1))
+                        }
+                        if UIApplication.shared.applicationState == .active {
+                            self.play(self.games.first { $0.id == game.id } ?? game, profileUUID: progress.profileUUID)
+                        }
+                    }
+                    return
+                }
+                if Date.now.timeIntervalSince(progress.started) > 90 {
+                    self.waking = nil
+                    self.banner = AlertMessage(
+                        title: String(localized: "\(progress.hostName) Didn't Wake Up"),
+                        message: String(localized: "Check that the PC is plugged in and has Wake-on-LAN turned on in its BIOS and network adapter settings.")
+                    )
+                    return
+                }
+                if Date.now.timeIntervalSince(lastSent) >= 10 {
+                    self.wake(hostID)
+                    lastSent = .now
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    func cancelWake() {
+        wakeTask?.cancel()
+        wakeTask = nil
+        waking = nil
     }
 
     func remove(_ hostID: String) {
@@ -637,6 +701,10 @@ final class HostStore: NSObject {
 
     /// Plays a game. A profile given here is used for this launch only.
     func play(_ game: GameItem, profileUUID: String? = nil) {
+        if let host = host(game.hostID), host.status == .offline, host.canWake {
+            wakeAndWait(game.hostID, thenPlay: game, profileUUID: profileUUID)
+            return
+        }
         guard let app = temporaryApp(game) else { return }
         if let profileUUID {
             UserDefaults.standard.set(profileUUID, forKey: Self.launchProfileKey)
