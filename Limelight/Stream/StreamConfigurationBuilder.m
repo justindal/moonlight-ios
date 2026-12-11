@@ -123,9 +123,10 @@
     return config;
 }
 
-+ (UIViewController*) streamViewControllerWithConfiguration:(StreamConfiguration*)config dismissalHandler:(void (^)(void))handler {
++ (UIViewController*) streamViewControllerWithConfiguration:(StreamConfiguration*)config overlay:(id<StreamOverlay>)overlay dismissalHandler:(void (^)(void))handler {
     StreamFrameViewController* stream = [[StreamFrameViewController alloc] init];
     stream.streamConfig = config;
+    stream.overlay = overlay;
     stream.dismissalHandler = handler;
     return stream;
 }

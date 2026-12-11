@@ -1,0 +1,50 @@
+//
+//  StreamOverlay.h
+//  Moonlight
+//
+//  Copyright (c) 2026 Moonlight Stream. All rights reserved.
+//
+
+#import <UIKit/UIKit.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+// What the stream overlay can ask the stream to do. StreamFrameViewController implements it.
+@protocol StreamOverlayActions <NSObject>
+
+// Ends the stream and leaves the game running on the PC.
+- (void)disconnectFromStream;
+- (void)toggleKeyboard;
+// Types text on the PC.
+- (void)sendText:(NSString*)text;
+// Presses Windows virtual-key codes in order, then releases them in reverse.
+- (void)sendKeyCombo:(NSArray<NSNumber*>*)keyCodes;
+- (void)setStatsVisible:(BOOL)visible;
+
+@end
+
+// The SwiftUI chrome over a stream: launch progress, errors, the stream menu and the stats HUD.
+// StreamFrameViewController reports to it from the main thread.
+@protocol StreamOverlay <NSObject>
+
+@property (nonatomic, weak, nullable) id<StreamOverlayActions> actions;
+@property (nonatomic, readonly) BOOL wantsStats;
+
+// The view controller to add as a child above the stream view.
+- (UIViewController*)makeViewController;
+
+- (void)stageStarting:(NSString*)stage;
+- (void)stageComplete:(NSString*)stage;
+- (void)connectionStarted;
+- (void)videoContentShown;
+// Starting the stream failed. The overlay shows the error until the user leaves.
+- (void)launchFailedWithTitle:(NSString*)title message:(NSString*)message;
+// A running stream ended with an error. The stream goes away and the app shows the message.
+- (void)connectionEndedWithTitle:(NSString*)title message:(NSString*)message;
+- (void)updateStats:(nullable NSString*)text;
+- (void)connectionQualityChanged:(BOOL)poor;
+- (void)openMenu;
+
+@end
+
+NS_ASSUME_NONNULL_END

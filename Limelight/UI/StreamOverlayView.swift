@@ -1,0 +1,469 @@
+import SwiftUI
+
+/// Everything drawn over the stream: launch progress, errors, the handle, the stream menu and the stats HUD.
+struct StreamOverlayView: View {
+    let session: StreamSession
+
+    var body: some View {
+        ZStack {
+            switch session.phase {
+            case .launching:
+                LaunchView(session: session)
+                    .transition(.opacity)
+            case .failed(let title, let message):
+                LaunchFailedView(session: session, title: title, message: message)
+                    .transition(.opacity)
+            case .streaming:
+                if !session.hasVideo {
+                    LaunchView(session: session)
+                        .transition(.opacity)
+                }
+                streamChrome
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: session.phase)
+        .animation(.easeInOut(duration: 0.4), value: session.hasVideo)
+        .preferredColorScheme(.dark)
+        .tint(.moonlightAccent)
+    }
+
+    @ViewBuilder
+    private var streamChrome: some View {
+        ZStack(alignment: .top) {
+            if session.isMenuOpen {
+                // Tapping outside the menu closes it
+                Color.black.opacity(0.35)
+                    .ignoresSafeArea()
+                    .onTapGesture { session.closeMenu() }
+                    .transition(.opacity)
+            }
+
+            VStack(spacing: 8) {
+                if session.isMenuOpen {
+                    StreamMenu(session: session)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                } else if session.isHandleVisible {
+                    StreamHandle(session: session)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 6)
+
+            StatsHUD(session: session)
+                .opacity(session.isMenuOpen ? 0 : 1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(12)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+// MARK: - Glass
+
+private extension View {
+    /// Liquid Glass on iOS 26, a thin material before it.
+    @ViewBuilder
+    func streamGlass(cornerRadius: CGFloat) -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular, in: .rect(cornerRadius: cornerRadius, style: .continuous))
+        } else {
+            background(.ultraThinMaterial, in: .rect(cornerRadius: cornerRadius, style: .continuous))
+        }
+    }
+}
+
+// MARK: - Launch
+
+private struct LaunchView: View {
+    let session: StreamSession
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            BoxArtBackdrop(url: session.info.boxArtURL)
+
+            HStack(spacing: 32) {
+                BoxArtImage(url: session.info.boxArtURL, name: session.info.gameName)
+                    .frame(width: 150, height: 200)
+                    .shadow(color: .black.opacity(0.5), radius: 20, y: 10)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(session.info.gameName)
+                            .font(.title.weight(.bold))
+                            .lineLimit(2)
+                        Text("on \(session.info.hostName)")
+                            .foregroundStyle(.secondary)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        if session.stages.isEmpty {
+                            StageRow(title: String(localized: "Contacting the PC"), isComplete: false)
+                        }
+                        ForEach(session.stages) { stage in
+                            StageRow(title: stage.id.capitalizedFirst, isComplete: stage.isComplete)
+                        }
+                        if session.phase == .streaming {
+                            StageRow(title: String(localized: "Waiting for video"), isComplete: false)
+                        }
+                    }
+                    .font(.subheadline)
+                    .animation(.default, value: session.stages)
+
+                    Button("Cancel") { session.disconnect() }
+                        .buttonStyle(.bordered)
+                        .padding(.top, 4)
+                }
+                .frame(maxWidth: 340, alignment: .leading)
+            }
+            .padding(32)
+        }
+    }
+}
+
+private struct StageRow: View {
+    let title: String
+    let isComplete: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Group {
+                if isComplete {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Color.moonlightAccent)
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
+            .frame(width: 18)
+            Text(title)
+                .foregroundStyle(isComplete ? .secondary : .primary)
+        }
+    }
+}
+
+private struct LaunchFailedView: View {
+    let session: StreamSession
+    let title: String
+    let message: String
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            BoxArtBackdrop(url: session.info.boxArtURL)
+
+            ScrollView {
+                VStack(spacing: 14) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 40))
+                        .foregroundStyle(.orange)
+                    Text(title)
+                        .font(.title2.weight(.bold))
+                    Text(message)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+
+                    HStack(spacing: 10) {
+                        Button("Done") { session.disconnect() }
+                            .prominentButtonStyle()
+                        if session.info.canWake {
+                            Button("Wake PC") { session.wakePC() }
+                                .buttonStyle(.bordered)
+                        }
+                        Link("Troubleshooting", destination: URL(string: "https://github.com/moonlight-stream/moonlight-docs/wiki/Troubleshooting")!)
+                            .buttonStyle(.bordered)
+                    }
+                    .controlSize(.large)
+                    .padding(.top, 6)
+                }
+                .frame(maxWidth: 460)
+                .padding(32)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+}
+
+/// The game's art blurred behind the launch screen.
+private struct BoxArtBackdrop: View {
+    let url: URL?
+
+    var body: some View {
+        BoxArtImage(url: url, name: nil, cornerRadius: 0)
+            .blur(radius: 50)
+            .opacity(0.45)
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+    }
+}
+
+/// Box art loaded straight from a file, for the stream where the host store isn't in the environment.
+private struct BoxArtImage: View {
+    let url: URL?
+    let name: String?
+    var cornerRadius: CGFloat = 14
+    @State private var image: UIImage?
+
+    var body: some View {
+        Rectangle()
+            .fill(.quaternary)
+            .overlay {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else if let name {
+                    Text(name)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .padding()
+                }
+            }
+            .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
+            .task {
+                guard let url else { return }
+                image = await Task.detached { UIImage(contentsOfFile: url.path) }.value
+            }
+    }
+}
+
+// MARK: - Handle and menu
+
+private struct StreamHandle: View {
+    let session: StreamSession
+
+    var body: some View {
+        Button {
+            session.openMenu()
+        } label: {
+            Image(systemName: "chevron.compact.down")
+                .font(.system(size: 22, weight: .semibold))
+                .frame(width: 72, height: 30)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .streamGlass(cornerRadius: 15)
+        .accessibilityLabel("Stream Menu")
+    }
+}
+
+private struct StreamMenu: View {
+    @Bindable var session: StreamSession
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+
+            HStack(alignment: .top, spacing: 10) {
+                MenuTile("Disconnect", systemImage: "xmark", tint: .primary) { session.disconnect() }
+                MenuTile("Quit Game", systemImage: "power", tint: .red) { session.quitGame() }
+                MenuTile("Keyboard", systemImage: "keyboard", tint: .primary) { session.showKeyboard() }
+                MenuTile("Paste", systemImage: "doc.on.clipboard", tint: .primary) { session.pasteClipboard() }
+            }
+
+            HStack(spacing: 10) {
+                Menu {
+                    ForEach(SpecialKey.allCases) { key in
+                        Button(key.title) { session.send(key) }
+                    }
+                } label: {
+                    MenuRowLabel(title: "Special Keys", value: nil, systemImage: "command")
+                }
+
+                Menu {
+                    Picker("Stats", selection: $session.statsMode) {
+                        Text("Off").tag(StreamSession.StatsMode.off)
+                        Text("Compact").tag(StreamSession.StatsMode.compact)
+                        Text("Detailed").tag(StreamSession.StatsMode.detailed)
+                    }
+                } label: {
+                    MenuRowLabel(title: "Stats", value: statsLabel, systemImage: "chart.bar.xaxis")
+                }
+            }
+            .tint(.white)
+
+            Text("Swipe from the left edge, or hold Start, Select, L1 and R1, to open this menu. Three fingers opens the keyboard.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: 520)
+        .streamGlass(cornerRadius: 28)
+        .padding(.horizontal, 16)
+    }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(session.info.gameName)
+                    .font(.headline)
+                    .lineLimit(1)
+                Text(qualityLine)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Button {
+                session.closeMenu()
+            } label: {
+                Image(systemName: "chevron.compact.up")
+                    .font(.system(size: 22, weight: .semibold))
+                    .frame(width: 44, height: 30)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close Menu")
+        }
+    }
+
+    private var qualityLine: String {
+        let mbps = (Double(session.info.bitrateKbps) / 1000).formatted(.number.precision(.fractionLength(0...1)))
+        return "\(session.info.hostName) · \(session.info.profileName) · \(session.info.resolution) \(session.info.frameRate) fps · \(mbps) Mbps"
+    }
+
+    private var statsLabel: LocalizedStringKey {
+        switch session.statsMode {
+        case .off: "Off"
+        case .compact: "Compact"
+        case .detailed: "Detailed"
+        }
+    }
+}
+
+private struct MenuTile: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let tint: Color
+    let action: () -> Void
+
+    init(_ title: LocalizedStringKey, systemImage: String, tint: Color, action: @escaping () -> Void) {
+        self.title = title
+        self.systemImage = systemImage
+        self.tint = tint
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 20, weight: .medium))
+                    .frame(height: 24)
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(tint)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(.white.opacity(0.08), in: .rect(cornerRadius: 14, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct MenuRowLabel: View {
+    let title: LocalizedStringKey
+    let value: LocalizedStringKey?
+    let systemImage: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .frame(width: 20)
+            Text(title)
+            Spacer(minLength: 4)
+            if let value {
+                Text(value).foregroundStyle(.secondary)
+            }
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .font(.subheadline)
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 40)
+        .background(.white.opacity(0.08), in: .rect(cornerRadius: 12, style: .continuous))
+    }
+}
+
+// MARK: - Stats
+
+private struct StatsHUD: View {
+    let session: StreamSession
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            switch session.statsMode {
+            case .off:
+                EmptyView()
+            case .compact:
+                if let stats = CompactStats(session.statsText) {
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(session.isConnectionPoor ? Color.orange : Color.green)
+                            .frame(width: 7, height: 7)
+                        Text(stats.summary)
+                            .monospacedDigit()
+                    }
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .streamGlass(cornerRadius: 14)
+                }
+            case .detailed:
+                if let text = session.statsText {
+                    Text(text)
+                        .font(.caption2.monospacedDigit())
+                        .padding(10)
+                        .streamGlass(cornerRadius: 14)
+                }
+            }
+
+            if session.isConnectionPoor {
+                Label(session.info.bitrateKbps > 5000 ? "Slow connection. Try a lower bitrate." : "Poor connection to the PC", systemImage: "wifi.exclamationmark")
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .streamGlass(cornerRadius: 14)
+                    .transition(.opacity)
+            }
+        }
+        .foregroundStyle(.white)
+    }
+}
+
+/// Frame rate and latency read from the stats text StreamManager makes.
+private struct CompactStats {
+    let fps: String
+    let latency: String?
+
+    init?(_ text: String?) {
+        guard let text,
+              let fpsMatch = text.firstMatch(of: /([0-9.]+) FPS/) else { return nil }
+        fps = String(Int((Double(fpsMatch.1) ?? 0).rounded()))
+        latency = text.firstMatch(of: /latency: ([0-9]+) ms/).map { String($0.1) }
+    }
+
+    var summary: String {
+        if let latency {
+            return "\(fps) fps · \(latency) ms"
+        }
+        return "\(fps) fps"
+    }
+}
+
+private extension String {
+    var capitalizedFirst: String {
+        prefix(1).uppercased() + dropFirst()
+    }
+}

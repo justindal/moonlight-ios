@@ -35,7 +35,11 @@
 - (id)initWithRefreshRate:(float)arg1 videoDynamicRange:(int)arg2;
 @end
 
+@interface StreamFrameViewController () <StreamOverlayActions>
+@end
+
 @implementation StreamFrameViewController {
+    UIViewController *_overlayController;
     ControllerSupport *_controllerSupport;
     StreamManager *_streamMan;
     TemporarySettings *_settings;
@@ -217,9 +221,19 @@
         [self.view addSubview:_streamView];
     }
     
-    [self.view addSubview:_stageLabel];
-    [self.view addSubview:_spinner];
-    [self.view addSubview:_tipLabel];
+    if (self.overlay != nil) {
+        self.overlay.actions = self;
+        _overlayController = [self.overlay makeViewController];
+        [self addChildViewController:_overlayController];
+        _overlayController.view.frame = self.view.bounds;
+        [self.view addSubview:_overlayController.view];
+        [_overlayController didMoveToParentViewController:self];
+    }
+    else {
+        [self.view addSubview:_stageLabel];
+        [self.view addSubview:_spinner];
+        [self.view addSubview:_tipLabel];
+    }
 }
 
 - (void)viewDidLayoutSubviews {
@@ -244,6 +258,7 @@
     _stageLabel.center = CGPointMake(bounds.size.width / 2, bounds.size.height / 2);
     _spinner.center = CGPointMake(bounds.size.width / 2, bounds.size.height / 2 - _stageLabel.frame.size.height - _spinner.frame.size.height);
     _tipLabel.center = CGPointMake(bounds.size.width / 2, bounds.size.height * 0.9);
+    _overlayController.view.frame = bounds;
     
     if (_overlayView != nil && !_overlayView.hidden) {
         [self updateOverlayText:_overlayView.text];
@@ -296,8 +311,23 @@
     NSString* overlayText = [self->_streamMan getStatsOverlayText];
     
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self updateOverlayText:overlayText];
+        if (self.overlay != nil) {
+            [self.overlay updateStats:overlayText];
+        }
+        else {
+            [self updateOverlayText:overlayText];
+        }
     });
+}
+
+- (void)startStatsTimer {
+    if (_statsUpdateTimer == nil) {
+        _statsUpdateTimer = [NSTimer scheduledTimerWithTimeInterval:1.0f
+                                                             target:self
+                                                           selector:@selector(updateStatsOverlay)
+                                                           userInfo:nil
+                                                            repeats:YES];
+    }
 }
 
 - (void)updateOverlayText:(NSString*)text {
@@ -413,6 +443,15 @@
 }
 
 - (void)edgeSwiped {
+    if (self.overlay != nil) {
+#if !TARGET_OS_TV
+        if (_exitSwipeRecognizer.state == UIGestureRecognizerStateBegan) {
+            [self.overlay openMenu];
+        }
+#endif
+        return;
+    }
+    
     Log(LOG_I, @"User swiped to end stream");
     
     [self returnToMainFrame];
@@ -430,12 +469,14 @@
         
         [self->_controllerSupport connectionEstablished];
         
-        if (self->_settings.statsOverlay) {
-            self->_statsUpdateTimer = [NSTimer scheduledTimerWithTimeInterval:1.0f
-                                                                       target:self
-                                                                     selector:@selector(updateStatsOverlay)
-                                                                     userInfo:nil
-                                                                      repeats:YES];
+        if (self.overlay != nil) {
+            [self.overlay connectionStarted];
+            if (self.overlay.wantsStats) {
+                [self startStatsTimer];
+            }
+        }
+        else if (self->_settings.statsOverlay) {
+            [self startStatsTimer];
         }
     });
 }
@@ -456,6 +497,10 @@
         if (portTestResults != ML_TEST_RESULT_INCONCLUSIVE && portTestResults != 0) {
             title = @"Connection Error";
             message = @"Your device's network connection is blocking Moonlight. Streaming may not work while connected to this network.";
+        }
+        else if (errorCode == ML_ERROR_GRACEFUL_TERMINATION) {
+            [self returnToMainFrame];
+            return;
         }
         else {
             switch (errorCode) {
@@ -508,6 +553,13 @@
             }
         }
         
+        if (self.overlay != nil) {
+            // The app shows the message as a banner, not an alert over the stream
+            [self.overlay connectionEndedWithTitle:title message:message];
+            [self returnToMainFrame];
+            return;
+        }
+        
         UIAlertController* conTermAlert = [UIAlertController alertControllerWithTitle:title
                                                                               message:message
                                                                        preferredStyle:UIAlertControllerStyleAlert];
@@ -523,7 +575,13 @@
 
 - (void) stageStarting:(const char*)stageName {
     Log(LOG_I, @"Starting %s", stageName);
+    NSString* stage = [NSString stringWithUTF8String:stageName];
     dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.overlay != nil) {
+            [self.overlay stageStarting:stage];
+            return;
+        }
+
         NSString* lowerCase = [NSString stringWithFormat:@"%s in progress...", stageName];
         NSString* titleCase = [[[lowerCase substringToIndex:1] uppercaseString] stringByAppendingString:[lowerCase substringFromIndex:1]];
         [self->_stageLabel setText:titleCase];
@@ -533,6 +591,10 @@
 }
 
 - (void) stageComplete:(const char*)stageName {
+    NSString* stage = [NSString stringWithUTF8String:stageName];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self.overlay stageComplete:stage];
+    });
 }
 
 - (void) stageFailed:(const char*)stageName withError:(int)errorCode portTestFlags:(int)portTestFlags {
@@ -554,6 +616,11 @@
             message = [message stringByAppendingString:@"\n\nYour device's network connection is blocking Moonlight. Streaming may not work while connected to this network."];
         }
         
+        if (self.overlay != nil) {
+            [self.overlay launchFailedWithTitle:@"Connection Failed" message:message];
+            return;
+        }
+        
         UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"Connection Failed"
                                                                        message:message
                                                                 preferredStyle:UIAlertControllerStyleAlert];
@@ -573,6 +640,11 @@
     dispatch_async(dispatch_get_main_queue(), ^{
         // Allow the display to go to sleep now
         [UIApplication sharedApplication].idleTimerDisabled = NO;
+        
+        if (self.overlay != nil) {
+            [self.overlay launchFailedWithTitle:@"Couldn't Start the Game" message:message];
+            return;
+        }
         
         UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"Connection Error"
                                                                        message:message
@@ -611,6 +683,13 @@
 
 - (void)connectionStatusUpdate:(int)status {
     Log(LOG_W, @"Connection status update: %d", status);
+    
+    if (self.overlay != nil) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self.overlay connectionQualityChanged:status == CONN_STATUS_POOR];
+        });
+        return;
+    }
 
     // The stats overlay takes precedence over these warnings
     if (_statsUpdateTimer != nil) {
@@ -674,6 +753,57 @@
 - (void) videoContentShown {
     [_spinner stopAnimating];
     [self.view setBackgroundColor:[UIColor blackColor]];
+    [self.overlay videoContentShown];
+}
+
+#pragma mark - StreamOverlayActions
+
+- (void)disconnectFromStream {
+    [self returnToMainFrame];
+}
+
+- (void)toggleKeyboard {
+    [_streamView toggleKeyboard];
+}
+
+- (void)sendText:(NSString*)text {
+    const char* utf8 = [text UTF8String];
+    if (utf8 != NULL) {
+        LiSendUtf8TextEvent(utf8, (unsigned int)strlen(utf8));
+    }
+}
+
+- (void)sendKeyCombo:(NSArray<NSNumber*>*)keyCodes {
+    char modifiers = 0;
+    for (NSNumber* keyCode in keyCodes) {
+        LiSendKeyboardEvent(0x8000 | keyCode.shortValue, KEY_ACTION_DOWN, modifiers);
+        modifiers |= [self modifierForKey:keyCode.shortValue];
+    }
+    for (NSNumber* keyCode in keyCodes.reverseObjectEnumerator) {
+        modifiers &= ~[self modifierForKey:keyCode.shortValue];
+        LiSendKeyboardEvent(0x8000 | keyCode.shortValue, KEY_ACTION_UP, modifiers);
+    }
+}
+
+- (char)modifierForKey:(short)keyCode {
+    switch (keyCode) {
+        case 0xA0: case 0xA1: return MODIFIER_SHIFT;
+        case 0xA2: case 0xA3: return MODIFIER_CTRL;
+        case 0xA4: case 0xA5: return MODIFIER_ALT;
+        case 0x5B: case 0x5C: return MODIFIER_META;
+        default: return 0;
+    }
+}
+
+- (void)setStatsVisible:(BOOL)visible {
+    if (visible) {
+        [self startStatsTimer];
+        [self updateStatsOverlay];
+    }
+    else {
+        [_statsUpdateTimer invalidate];
+        _statsUpdateTimer = nil;
+    }
 }
 
 - (void)didReceiveMemoryWarning
@@ -699,6 +829,12 @@
 }
 
 - (void) streamExitRequested {
+    if (self.overlay != nil) {
+        // The combo opens the stream menu, which has Disconnect
+        [self.overlay openMenu];
+        return;
+    }
+    
     Log(LOG_I, @"Gamepad combo requested stream exit");
     
     [self returnToMainFrame];

@@ -61,6 +61,10 @@ final class HostStore: NSObject {
     var pairing: PairingSession?
     /// A problem to show the user, such as a failed app list request.
     var alert: AlertMessage?
+    /// A message shown briefly at the top, such as why a stream ended.
+    var banner: AlertMessage?
+    /// The name of the stream profile a PC uses, for the stream menu.
+    @ObservationIgnored var profileName: ((String) -> String?)?
 
     /// Bumped for a game when its box art arrives.
     private(set) var artRevision: [String: Int] = [:]
@@ -466,7 +470,32 @@ final class HostStore: NSObject {
         isStreaming = true
         stopDiscovery()
 
-        let stream = StreamConfigurationBuilder.streamViewController(with: config) { [weak self] in
+        let host = self.host(game.hostID)
+        let session = StreamSession(
+            info: StreamSession.Info(
+                gameName: game.name,
+                hostName: game.hostName,
+                hostID: game.hostID,
+                boxArtURL: boxArtURL(for: game),
+                profileName: profileName?(game.hostID) ?? "",
+                resolution: "\(config.width)×\(config.height)",
+                frameRate: Int(config.frameRate),
+                bitrateKbps: Int(config.bitRate),
+                canWake: host?.canWake ?? false
+            ),
+            showsStats: DataManager().getSettings().statsOverlay
+        )
+        session.onQuitGame = { [weak self] in
+            Task { _ = await self?.quit(on: game.hostID) }
+        }
+        session.onWake = { [weak self] in
+            self?.wake(game.hostID)
+        }
+        session.onEndedWithError = { [weak self] title, message in
+            self?.banner = AlertMessage(title: title, message: message)
+        }
+
+        let stream = StreamConfigurationBuilder.streamViewController(with: config, overlay: session) { [weak self] in
             guard let self else { return }
             self.isStreaming = false
             self.startDiscovery()

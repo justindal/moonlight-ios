@@ -1,0 +1,269 @@
+import Observation
+import SwiftUI
+import UIKit
+
+/// One stream: its launch stages, errors, stats and the stream menu.
+/// StreamFrameViewController reports to it, and its views drive the stream through `actions`.
+@MainActor
+@Observable
+final class StreamSession: NSObject, @preconcurrency StreamOverlay {
+    enum Phase: Equatable {
+        case launching
+        case streaming
+        case failed(title: String, message: String)
+    }
+
+    enum StatsMode: Int {
+        case off, compact, detailed
+    }
+
+    struct Stage: Identifiable, Equatable {
+        let id: String
+        var isComplete: Bool
+    }
+
+    /// What the stream shows, for the launch screen and the menu.
+    struct Info {
+        let gameName: String
+        let hostName: String
+        let hostID: String
+        let boxArtURL: URL?
+        let profileName: String
+        let resolution: String
+        let frameRate: Int
+        let bitrateKbps: Int
+        let canWake: Bool
+    }
+
+    let info: Info
+    private(set) var phase = Phase.launching
+    private(set) var stages: [Stage] = []
+    /// False until the first frame is on screen.
+    private(set) var hasVideo = false
+    private(set) var statsText: String?
+    private(set) var isConnectionPoor = false
+    var statsMode: StatsMode {
+        didSet {
+            actions?.setStatsVisible(statsMode != .off)
+            if statsMode == .off { statsText = nil }
+        }
+    }
+
+    var isMenuOpen = false
+    /// The handle shows for a few seconds after the stream starts and when the top edge is touched.
+    private(set) var isHandleVisible = false
+    @ObservationIgnored private var hideHandleTask: Task<Void, Never>?
+
+    @ObservationIgnored weak var actions: (any StreamOverlayActions)?
+
+    /// Called after the stream is gone, to quit the game on the PC.
+    @ObservationIgnored var onQuitGame: (() -> Void)?
+    @ObservationIgnored var onWake: (() -> Void)?
+    /// Called with a message when a running stream ends with an error.
+    @ObservationIgnored var onEndedWithError: ((String, String) -> Void)?
+
+    init(info: Info, showsStats: Bool) {
+        self.info = info
+        self.statsMode = showsStats ? .compact : .off
+        super.init()
+    }
+
+    // MARK: StreamOverlay
+
+    var wantsStats: Bool { statsMode != .off }
+
+    func makeViewController() -> UIViewController {
+        StreamOverlayController(session: self)
+    }
+
+    func stageStarting(_ stage: String) {
+        if !stages.contains(where: { $0.id == stage }) {
+            stages.append(Stage(id: stage, isComplete: false))
+        }
+    }
+
+    func stageComplete(_ stage: String) {
+        if let index = stages.firstIndex(where: { $0.id == stage }) {
+            stages[index].isComplete = true
+        }
+    }
+
+    func connectionStarted() {
+        phase = .streaming
+        revealHandle()
+    }
+
+    func videoContentShown() {
+        hasVideo = true
+    }
+
+    func launchFailed(withTitle title: String, message: String) {
+        phase = .failed(title: title, message: message)
+    }
+
+    func connectionEnded(withTitle title: String, message: String) {
+        onEndedWithError?(title, message)
+    }
+
+    func updateStats(_ text: String?) {
+        guard statsMode != .off else { return }
+        statsText = text
+    }
+
+    func connectionQualityChanged(_ poor: Bool) {
+        withAnimation { isConnectionPoor = poor }
+    }
+
+    func openMenu() {
+        guard phase == .streaming else { return }
+        withAnimation(.spring(duration: 0.35)) { isMenuOpen = true }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    // MARK: Menu actions
+
+    func closeMenu() {
+        withAnimation(.spring(duration: 0.3)) { isMenuOpen = false }
+    }
+
+    func revealHandle() {
+        guard phase == .streaming else { return }
+        if !isHandleVisible {
+            withAnimation(.easeOut(duration: 0.2)) { isHandleVisible = true }
+        }
+        hideHandleTask?.cancel()
+        hideHandleTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeIn(duration: 0.3)) { self?.isHandleVisible = false }
+        }
+    }
+
+    func disconnect() {
+        isMenuOpen = false
+        actions?.disconnectFromStream()
+    }
+
+    func quitGame() {
+        isMenuOpen = false
+        let quit = onQuitGame
+        actions?.disconnectFromStream()
+        quit?()
+    }
+
+    func wakePC() {
+        onWake?()
+        actions?.disconnectFromStream()
+    }
+
+    func showKeyboard() {
+        closeMenu()
+        actions?.toggleKeyboard()
+    }
+
+    func pasteClipboard() {
+        closeMenu()
+        if let text = UIPasteboard.general.string, !text.isEmpty {
+            actions?.sendText(text)
+        }
+    }
+
+    func send(_ key: SpecialKey) {
+        closeMenu()
+        actions?.sendKeyCombo(key.keyCodes.map { NSNumber(value: $0) })
+    }
+}
+
+/// Key combinations the stream menu can send. Codes are Windows virtual keys.
+enum SpecialKey: CaseIterable, Identifiable {
+    case escape, windows, altTab, ctrlAltDelete, altF4, ctrlShiftEscape
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .escape: "Esc"
+        case .windows: "Windows"
+        case .altTab: "Alt-Tab"
+        case .ctrlAltDelete: "Ctrl-Alt-Delete"
+        case .altF4: "Alt-F4"
+        case .ctrlShiftEscape: "Task Manager"
+        }
+    }
+
+    var keyCodes: [Int16] {
+        switch self {
+        case .escape: [0x1B]
+        case .windows: [0x5B]
+        case .altTab: [0xA4, 0x09]
+        case .ctrlAltDelete: [0xA2, 0xA4, 0x2E]
+        case .altF4: [0xA4, 0x73]
+        case .ctrlShiftEscape: [0xA2, 0xA0, 0x1B]
+        }
+    }
+}
+
+// MARK: - Hosting
+
+/// Hosts the overlay above the stream. Touches go through to the stream except where the overlay needs them.
+final class StreamOverlayController: UIViewController {
+    private let session: StreamSession
+    private let hosting: UIHostingController<StreamOverlayView>
+
+    init(session: StreamSession) {
+        self.session = session
+        hosting = UIHostingController(rootView: StreamOverlayView(session: session))
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func loadView() {
+        let container = PassthroughView()
+        container.session = session
+        view = container
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        hosting.view.backgroundColor = .clear
+        hosting.view.frame = view.bounds
+        hosting.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addChild(hosting)
+        view.addSubview(hosting.view)
+        hosting.didMove(toParent: self)
+        (view as? PassthroughView)?.hostingView = hosting.view
+    }
+}
+
+private final class PassthroughView: UIView {
+    weak var session: StreamSession?
+    weak var hostingView: UIView?
+
+    /// The top strip that reveals the handle, and the handle's own hit area.
+    static let edgeHeight: CGFloat = 44
+    static let handleWidth: CGFloat = 160
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let session, let hit = super.hitTest(point, with: event) else { return nil }
+
+        // The launch screen, errors and the open menu take every touch
+        if session.phase != .streaming || session.isMenuOpen {
+            return hit
+        }
+
+        let nearTop = point.y < safeAreaInsets.top + Self.edgeHeight
+        let onHandle = nearTop && abs(point.x - bounds.midX) < Self.handleWidth / 2
+        if session.isHandleVisible && onHandle {
+            return hit
+        }
+        if nearTop {
+            // Show the handle, but let this touch reach the game
+            DispatchQueue.main.async { session.revealHandle() }
+        }
+        return nil
+    }
+}

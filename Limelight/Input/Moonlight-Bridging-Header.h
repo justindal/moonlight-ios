@@ -21,4 +21,5 @@
 #import "CryptoManager.h"
 #import "IdManager.h"
 #import "StreamConfigurationBuilder.h"
+#import "StreamOverlay.h"
 #import "MoonlightNetworkTest.h"

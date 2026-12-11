@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D46895419A36ADBA2B /* StreamOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D402BFA989B4BA3967 /* StreamOverlayView.swift */; };
+		A1B2C3D4E86D904A6D8B0C48 /* StreamSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D440A932BC23CC3BB6 /* StreamSession.swift */; };
 		A1B2C3D4D806EE2A40B5C428 /* PairingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4290774F9436BFA6F /* PairingViews.swift */; };
 		A1B2C3D498B2AC259A223716 /* PCDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D44E8CF16B7D78FBE4 /* PCDetailView.swift */; };
 		A1B2C3D454A2C9A287834F29 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D48D29E23C3EA9BC9D /* LibraryView.swift */; };
@@ -207,6 +209,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D4C378BCAFEAAD8691 /* StreamOverlay.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StreamOverlay.h; sourceTree = "<group>"; };
+		A1B2C3D402BFA989B4BA3967 /* StreamOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamOverlayView.swift; sourceTree = "<group>"; };
+		A1B2C3D440A932BC23CC3BB6 /* StreamSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamSession.swift; sourceTree = "<group>"; };
 		A1B2C3D4290774F9436BFA6F /* PairingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingViews.swift; sourceTree = "<group>"; };
 		A1B2C3D44E8CF16B7D78FBE4 /* PCDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PCDetailView.swift; sourceTree = "<group>"; };
 		A1B2C3D48D29E23C3EA9BC9D /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
@@ -424,6 +429,8 @@
 		A1B2C3D40000000000000100 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D402BFA989B4BA3967 /* StreamOverlayView.swift */,
+				A1B2C3D440A932BC23CC3BB6 /* StreamSession.swift */,
 				A1B2C3D4290774F9436BFA6F /* PairingViews.swift */,
 				A1B2C3D44E8CF16B7D78FBE4 /* PCDetailView.swift */,
 				A1B2C3D48D29E23C3EA9BC9D /* LibraryView.swift */,
@@ -620,6 +627,7 @@
 		FB89461519F646E200339C8A /* Stream */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D4C378BCAFEAAD8691 /* StreamOverlay.h */,
 				A1B2C3D45253D809FBE2F156 /* StreamConfigurationBuilder.m */,
 				A1B2C3D40078D66A2FDC7FB2 /* StreamConfigurationBuilder.h */,
 				FB89461619F646E200339C8A /* Connection.h */,
@@ -991,6 +999,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D46895419A36ADBA2B /* StreamOverlayView.swift in Sources */,
+				A1B2C3D4E86D904A6D8B0C48 /* StreamSession.swift in Sources */,
 				A1B2C3D4D806EE2A40B5C428 /* PairingViews.swift in Sources */,
 				A1B2C3D498B2AC259A223716 /* PCDetailView.swift in Sources */,
 				A1B2C3D454A2C9A287834F29 /* LibraryView.swift in Sources */,

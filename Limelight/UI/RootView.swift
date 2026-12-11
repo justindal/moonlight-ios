@@ -88,6 +88,24 @@ struct RootView: View {
             PairingSheet()
                 .environment(hosts)
         }
+        .overlay(alignment: .top) {
+            if let banner = hosts.banner {
+                BannerView(message: banner) { hosts.banner = nil }
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .task(id: banner.id) {
+                        try? await Task.sleep(for: .seconds(8))
+                        withAnimation { hosts.banner = nil }
+                    }
+            }
+        }
+        .animation(.spring(duration: 0.4), value: hosts.banner?.id)
+        .onAppear {
+            hosts.profileName = { [settings] hostID in
+                settings.refresh()
+                return settings.host(withUUID: hostID).flatMap { settings.effectiveProfile(for: $0)?.name }
+            }
+        }
         .alert(item: $hosts.alert) { alert in
             Alert(title: Text(alert.title), message: Text(alert.message))
         }
@@ -152,5 +170,42 @@ private extension View {
 @objc final class RootViewFactory: NSObject {
     @MainActor @objc static func makeRootViewController() -> UIViewController {
         UIHostingController(rootView: RootView())
+    }
+}
+
+/// A message that slides in from the top, such as why a stream ended.
+private struct BannerView: View {
+    let message: AlertMessage
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(message.title)
+                    .font(.subheadline.weight(.semibold))
+                Text(message.message)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(4)
+            }
+            Spacer(minLength: 0)
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(14)
+        .frame(maxWidth: 520)
+        .background(.regularMaterial, in: .rect(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
+        .padding(.horizontal)
     }
 }
