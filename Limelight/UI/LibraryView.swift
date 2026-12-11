@@ -51,7 +51,7 @@ struct LibraryView: View {
                         Section {
                             ForEach(section.games) { game in
                                 Button {
-                                    hosts.play(game)
+                                    hosts.open(game)
                                 } label: {
                                     GameTile(game: game, showsHost: section.showsHost)
                                 }

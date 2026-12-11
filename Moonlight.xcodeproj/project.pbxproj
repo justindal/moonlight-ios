@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4DEA53DB84C595F46 /* GameOptionsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4A720D6E34D864C8E /* GameOptionsSheet.swift */; };
+		A1B2C3D4BE219E2B19B0FBC0 /* GameOptionsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4A720D6E34D864C8E /* GameOptionsSheet.swift */; };
 		A1B2C3D4A7F301F2B10847D4 /* SpatialAudioRenderer.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4A967368D257C94F5 /* SpatialAudioRenderer.m */; };
 		A1B2C3D43FF2C427502CD132 /* SpatialAudioRenderer.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4A967368D257C94F5 /* SpatialAudioRenderer.m */; };
 		A1B2C3D4E87FD75AD0CC7353 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4B256AE1BEDDFB472 /* Localizable.xcstrings */; };
@@ -264,6 +266,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D4A720D6E34D864C8E /* GameOptionsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameOptionsSheet.swift; sourceTree = "<group>"; };
 		A1B2C3D4A967368D257C94F5 /* SpatialAudioRenderer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SpatialAudioRenderer.m; sourceTree = "<group>"; };
 		A1B2C3D4AF5C4B058C31050E /* SpatialAudioRenderer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SpatialAudioRenderer.h; sourceTree = "<group>"; };
 		A1B2C3D4B256AE1BEDDFB472 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -518,6 +521,7 @@
 		A1B2C3D40000000000000100 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D4A720D6E34D864C8E /* GameOptionsSheet.swift */,
 				A1B2C3D42F443845E030F8C0 /* StreamActivity.swift */,
 				A1B2C3D462003C7D9A62C3C6 /* FocusFilter.swift */,
 				A1B2C3D49E103B16889EBAFA /* GameIntents.swift */,
@@ -1090,6 +1094,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4DEA53DB84C595F46 /* GameOptionsSheet.swift in Sources */,
 				A1B2C3D4A7F301F2B10847D4 /* SpatialAudioRenderer.m in Sources */,
 				A1B2C3D440776EFA9368416D /* GameIntents.swift in Sources */,
 				A1B2C3D492167EB8CF71BA5A /* InputPreferences.m in Sources */,
@@ -1162,6 +1167,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4BE219E2B19B0FBC0 /* GameOptionsSheet.swift in Sources */,
 				A1B2C3D43FF2C427502CD132 /* SpatialAudioRenderer.m in Sources */,
 				A1B2C3D4024062E812B9EFBB /* StreamActivity.swift in Sources */,
 				A1B2C3D480E399AD2798EA61 /* FocusFilter.swift in Sources */,

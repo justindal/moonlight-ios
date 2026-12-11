@@ -158,6 +158,12 @@ struct GameMenu: View {
             Label(game.isRunning ? "Resume" : "Play", systemImage: "play.fill")
         }
 
+        Button {
+            hosts.optionsGame = game
+        } label: {
+            Label("Options", systemImage: "slider.horizontal.3")
+        }
+
         if game.isRunning {
             Button(role: .destructive) {
                 Task { await quit() }

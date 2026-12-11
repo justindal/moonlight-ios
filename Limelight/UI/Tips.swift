@@ -4,7 +4,7 @@ import TipKit
 /// Teaches the long-press menu on a game.
 struct GameMenuTip: Tip {
     var title: Text { Text("More Options") }
-    var message: Text? { Text("Touch and hold a game to quit or hide it.") }
+    var message: Text? { Text("Touch and hold a game to pick a profile, favorite, quit or hide it.") }
     var image: Image? { Image(systemName: "hand.tap") }
 }
 

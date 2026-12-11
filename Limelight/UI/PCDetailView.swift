@@ -43,7 +43,7 @@ struct PCDetailView: View {
                     LazyVGrid(columns: columns, spacing: 16) {
                         ForEach(games) { game in
                             Button {
-                                hosts.play(game)
+                                hosts.open(game)
                             } label: {
                                 GameTile(game: game, showsHost: false)
                             }

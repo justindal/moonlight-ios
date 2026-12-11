@@ -102,6 +102,10 @@
 }
 
 - (TemporarySettings*) getSettingsForHost:(TemporaryHost*)host {
+    return [self getSettingsForHost:host appId:nil];
+}
+
+- (TemporarySettings*) getSettingsForHost:(TemporaryHost*)host appId:(NSString*)appId {
     __block TemporarySettings *tempSettings;
     
     [_managedObjectContext performBlockAndWait:^{
@@ -113,9 +117,21 @@
                 profile = managedHost.streamProfile;
             }
         }
+        if (host != nil && appId != nil) {
+            NSDictionary* gameProfiles = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"gameProfiles"];
+            NSString* gameId = [NSString stringWithFormat:@"%@/%@", host.uuid, appId];
+            StreamProfile* gameProfile = [self retrieveProfileWithUUID:gameProfiles[gameId]];
+            if (gameProfile != nil) {
+                profile = gameProfile;
+            }
+        }
         StreamProfile* focusProfile = [self retrieveFocusProfile];
         if (focusProfile != nil) {
             profile = focusProfile;
+        }
+        StreamProfile* launchProfile = [self retrieveProfileWithUUID:[[NSUserDefaults standardUserDefaults] stringForKey:@"launchProfileUUID"]];
+        if (launchProfile != nil) {
+            profile = launchProfile;
         }
         tempSettings = [[TemporarySettings alloc] initFromSettings:settings profile:profile];
     }];
@@ -132,8 +148,12 @@
 // The profile a Focus filter picked, which every PC uses while that Focus is on.
 // Only call from within performBlockAndWait!!!
 - (StreamProfile*) retrieveFocusProfile {
-    NSString* uuid = [[NSUserDefaults standardUserDefaults] stringForKey:@"focusProfileUUID"];
-    if (uuid.length == 0) {
+    return [self retrieveProfileWithUUID:[[NSUserDefaults standardUserDefaults] stringForKey:@"focusProfileUUID"]];
+}
+
+// Only call from within performBlockAndWait!!!
+- (StreamProfile*) retrieveProfileWithUUID:(NSString*)uuid {
+    if (![uuid isKindOfClass:[NSString class]] || uuid.length == 0) {
         return nil;
     }
     

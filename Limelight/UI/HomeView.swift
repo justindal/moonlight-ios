@@ -78,7 +78,7 @@ struct HomeView: View {
                     LazyHStack(alignment: .top, spacing: 14) {
                         ForEach(games.prefix(12)) { game in
                             Button {
-                                hosts.play(game)
+                                hosts.open(game)
                             } label: {
                                 GameTile(game: game)
                                     .frame(width: Self.recentTileWidth)

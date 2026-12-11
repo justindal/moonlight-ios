@@ -32,7 +32,7 @@
     config.serverCert = app.host.serverCert;
     
     DataManager* dataMan = [[DataManager alloc] init];
-    TemporarySettings* streamSettings = [dataMan getSettingsForHost:app.host];
+    TemporarySettings* streamSettings = [dataMan getSettingsForHost:app.host appId:app.id];
     
     config.frameRate = [streamSettings.framerate intValue];
     // Don't stream more FPS than the display can show

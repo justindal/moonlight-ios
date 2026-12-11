@@ -68,7 +68,12 @@ final class HostStore: NSObject {
     /// A message shown briefly at the top, such as why a stream ended.
     var banner: AlertMessage?
     /// The name of the stream profile a PC uses, for the stream menu.
-    @ObservationIgnored var profileName: ((String) -> String?)?
+    @ObservationIgnored var profileName: ((GameItem) -> String?)?
+    /// A game whose options sheet is showing.
+    var optionsGame: GameItem?
+
+    /// Set while a stream starts with a profile picked for that launch only.
+    static let launchProfileKey = "launchProfileUUID"
 
     /// Bumped for a game when its box art arrives.
     private(set) var artRevision: [String: Int] = [:]
@@ -621,8 +626,22 @@ final class HostStore: NSObject {
 
     // MARK: Streaming
 
-    func play(_ game: GameItem) {
+    /// What tapping a game does: plays it, or shows its options first.
+    func open(_ game: GameItem) {
+        if TapAction.current == .showsOptions {
+            optionsGame = game
+        } else {
+            play(game)
+        }
+    }
+
+    /// Plays a game. A profile given here is used for this launch only.
+    func play(_ game: GameItem, profileUUID: String? = nil) {
         guard let app = temporaryApp(game) else { return }
+        if let profileUUID {
+            UserDefaults.standard.set(profileUUID, forKey: Self.launchProfileKey)
+        }
+        defer { UserDefaults.standard.removeObject(forKey: Self.launchProfileKey) }
 
         recents[game.id] = .now
         UserDefaults.standard.set(recents, forKey: Self.recentsKey)
@@ -643,7 +662,7 @@ final class HostStore: NSObject {
                 hostName: game.hostName,
                 hostID: game.hostID,
                 boxArtURL: boxArtURL(for: game),
-                profileName: profileName?(game.hostID) ?? "",
+                profileName: profileName?(game) ?? "",
                 resolution: "\(config.width)×\(config.height)",
                 frameRate: Int(config.frameRate),
                 bitrateKbps: Int(config.bitRate),

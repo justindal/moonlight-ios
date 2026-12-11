@@ -23,6 +23,15 @@
         }
       }
     },
+    "%@. Just for this launch." : {
+
+    },
+    "%@. Set by your Focus." : {
+
+    },
+    "%@. Your Focus's profile is used while it's on." : {
+
+    },
     "%d fps" : {
 
     },
@@ -105,6 +114,9 @@
     "Alt-Tab" : {
 
     },
+    "Always Use for This Game" : {
+
+    },
     "App" : {
 
     },
@@ -136,6 +148,9 @@
 
     },
     "Checking…" : {
+
+    },
+    "Choosing a Game" : {
 
     },
     "Circle" : {
@@ -579,6 +594,9 @@
     "Performance Stats" : {
 
     },
+    "Pick a profile for one launch or save one for the game, then play." : {
+
+    },
     "Pick what the PC gets when you press each button. Applies to every controller, from the next stream." : {
 
     },
@@ -625,13 +643,22 @@
         }
       }
     },
+    "Plays the Game" : {
+
+    },
     "Poor connection to the PC" : {
+
+    },
+    "Profile" : {
 
     },
     "Quit" : {
 
     },
     "Quit Game" : {
+
+    },
+    "Quitting…" : {
 
     },
     "R1" : {
@@ -691,6 +718,9 @@
     "Running" : {
 
     },
+    "Running on %@" : {
+
+    },
     "Same Button" : {
 
     },
@@ -725,6 +755,9 @@
 
     },
     "Show Hidden Games" : {
+
+    },
+    "Shows Options First" : {
 
     },
     "Simple" : {
@@ -767,6 +800,9 @@
 
     },
     "Stream Profiles" : {
+
+    },
+    "Stream With" : {
 
     },
     "Stream profiles" : {
@@ -838,7 +874,10 @@
     "Touch Mode" : {
 
     },
-    "Touch and hold a game to quit or hide it." : {
+    "Touch and hold a game for its options." : {
+
+    },
+    "Touch and hold a game to pick a profile, favorite, quit or hide it." : {
 
     },
     "Touch, controller or keyboard" : {
@@ -888,6 +927,9 @@
 
     },
     "Used for every PC" : {
+
+    },
+    "Usual (%@)" : {
 
     },
     "Version" : {

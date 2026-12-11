@@ -7,6 +7,7 @@ struct SettingsView: View {
     /// False when shown as a tab rather than a sheet.
     private let showsDoneButton: Bool
     @AppStorage(StartScreen.storageKey) private var startScreen = StartScreen.games.rawValue
+    @AppStorage(TapAction.storageKey) private var tapAction = TapAction.plays
     @Environment(\.scenePhase) private var scenePhase
 
     private let device = DeviceCapabilities.current
@@ -28,6 +29,20 @@ struct SettingsView: View {
                         SettingsLabel("Start Screen", systemImage: "house")
                     }
                     .pickerStyle(.navigationLink)
+                    Picker(selection: $tapAction) {
+                        ForEach(TapAction.allCases) { action in
+                            Text(action.title).tag(action)
+                        }
+                    } label: {
+                        SettingsLabel("Choosing a Game", systemImage: "hand.tap")
+                    }
+                    .pickerStyle(.navigationLink)
+                } footer: {
+                    if tapAction == .showsOptions {
+                        Text("Pick a profile for one launch or save one for the game, then play.")
+                    } else {
+                        Text("Touch and hold a game for its options.")
+                    }
                 }
 
                 profilesSection

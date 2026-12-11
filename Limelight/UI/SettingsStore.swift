@@ -18,6 +18,26 @@ enum StartScreen: Int, CaseIterable, Identifiable {
     }
 }
 
+/// What tapping a game in the app does. Siri, widgets and Spotlight always play right away.
+enum TapAction: String, CaseIterable, Identifiable {
+    case plays, showsOptions
+
+    static let storageKey = "tapAction"
+
+    static var current: TapAction {
+        UserDefaults.standard.string(forKey: storageKey).flatMap(TapAction.init) ?? .plays
+    }
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .plays: String(localized: "Plays the Game")
+        case .showsOptions: String(localized: "Shows Options First")
+        }
+    }
+}
+
 /// App settings and stream profiles, read and written through Core Data on the main queue.
 @MainActor
 @Observable
@@ -196,6 +216,34 @@ final class SettingsStore {
         _ = revision
         return focusProfile ?? host.streamProfile ?? defaultProfile
     }
+
+    /// The profile saved for one game, which it uses instead of its PC's.
+    func gameProfile(for gameID: String) -> StreamProfile? {
+        _ = revision
+        guard let uuid = (UserDefaults.standard.dictionary(forKey: Self.gameProfilesKey) as? [String: String])?[gameID] else { return nil }
+        return profiles.first { $0.uuid == uuid }
+    }
+
+    func setGameProfile(_ profile: StreamProfile?, for gameID: String) {
+        var saved = UserDefaults.standard.dictionary(forKey: Self.gameProfilesKey) as? [String: String] ?? [:]
+        saved[gameID] = profile?.uuid
+        UserDefaults.standard.set(saved, forKey: Self.gameProfilesKey)
+        revision += 1
+    }
+
+    /// The profile a game streams with, in the order DataManager picks it.
+    func streamingProfile(hostID: String, gameID: String) -> StreamProfile? {
+        _ = revision
+        if let uuid = UserDefaults.standard.string(forKey: HostStore.launchProfileKey),
+           let launch = profiles.first(where: { $0.uuid == uuid }) {
+            return launch
+        }
+        if let focusProfile { return focusProfile }
+        if let game = gameProfile(for: gameID) { return game }
+        return host(withUUID: hostID)?.streamProfile ?? defaultProfile
+    }
+
+    private static let gameProfilesKey = "gameProfiles"
 
     func host(withUUID uuid: String) -> Host? {
         hosts.first { $0.uuid == uuid }

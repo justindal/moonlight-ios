@@ -107,6 +107,11 @@ struct RootView: View {
             PairingSheet()
                 .environment(hosts)
         }
+        .sheet(item: $hosts.optionsGame) { game in
+            GameOptionsSheet(game: game)
+                .environment(hosts)
+                .environment(settings)
+        }
         .overlay(alignment: .top) {
             if let banner = hosts.banner {
                 BannerView(message: banner) { hosts.banner = nil }
@@ -134,9 +139,9 @@ struct RootView: View {
                 HostStore.launchGameID = nil
                 hosts.playWhenReady(gameID: gameID)
             }
-            hosts.profileName = { [settings] hostID in
+            hosts.profileName = { [settings] game in
                 settings.refresh()
-                return settings.host(withUUID: hostID).flatMap { settings.effectiveProfile(for: $0)?.name }
+                return settings.streamingProfile(hostID: game.hostID, gameID: game.id)?.name
             }
         }
         .alert(item: $hosts.alert) { alert in

@@ -21,6 +21,8 @@
 
 - (TemporarySettings*) getSettings;
 - (TemporarySettings*) getSettingsForHost:(TemporaryHost*)host;
+// Also checks a profile picked for this one launch, then a Focus, then one saved for the game.
+- (TemporarySettings*) getSettingsForHost:(TemporaryHost*)host appId:(NSString*)appId;
 
 // Creates the first stream profile from the legacy settings if there is none,
 // and makes sure a default profile is set.
