@@ -242,6 +242,12 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         if ([layer isKindOfClass:[AVSampleBufferDisplayLayer class]] || [layer isKindOfClass:[CAMetalLayer class]]) {
             layer.bounds = CGRectMake(0, 0, videoSize.width, videoSize.height);
             layer.position = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
+            if ([layer isKindOfClass:[CAMetalLayer class]]) {
+                // Metal layers don't size their drawables on their own
+                CGFloat scale = self.window.screen.scale ?: self.traitCollection.displayScale;
+                layer.contentsScale = scale;
+                ((CAMetalLayer*)layer).drawableSize = CGSizeMake(videoSize.width * scale, videoSize.height * scale);
+            }
         }
     }
     [CATransaction commit];

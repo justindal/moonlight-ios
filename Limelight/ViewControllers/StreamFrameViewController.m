@@ -15,6 +15,7 @@
 
 #if !TARGET_OS_TV
 #import "Moonlight-Swift.h"
+#import "ExternalDisplay.h"
 @import AVKit;
 #endif
 
@@ -67,6 +68,9 @@
     AVPictureInPictureController *_pipController;
     BOOL _pipActive;
     BOOL _menuPausedInput;
+    // Video layers shown on an external display instead of this screen
+    NSArray<CALayer*> *_externalVideoLayers;
+    UILabel *_externalDisplayLabel;
     UIScreenEdgePanGestureRecognizer *_exitSwipeRecognizer;
 #endif
 }
@@ -386,6 +390,12 @@
 - (void) returnToMainFrame {
 #if !TARGET_OS_TV
     [self tearDownPictureInPicture];
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:ExternalDisplayDidChangeNotification object:nil];
+    // Don't leave the last frame on the TV
+    for (CALayer* layer in _externalVideoLayers) {
+        [layer removeFromSuperlayer];
+    }
+    _externalVideoLayers = nil;
 #endif
     
     // Reset display mode back to default
@@ -778,8 +788,82 @@
     [self.overlay videoContentShown];
 #if !TARGET_OS_TV
     [self setUpPictureInPicture];
+    [self updateExternalDisplay];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateExternalDisplay) name:ExternalDisplayDidChangeNotification object:nil];
 #endif
 }
+
+#if !TARGET_OS_TV
+#pragma mark - External display
+
+- (NSArray<CALayer*>*)videoLayersIn:(CALayer*)host {
+    NSMutableArray* layers = [NSMutableArray array];
+    for (CALayer* layer in host.sublayers) {
+        if ([layer isKindOfClass:[AVSampleBufferDisplayLayer class]] || [layer isKindOfClass:[CAMetalLayer class]]) {
+            [layers addObject:layer];
+        }
+    }
+    return layers;
+}
+
+// Moves the video to a connected TV or monitor, and back when it goes away
+- (void)updateExternalDisplay {
+    UIView* host = [ExternalDisplay videoHostView];
+    BOOL wantsExternal = host != nil && ![[NSUserDefaults standardUserDefaults] boolForKey:@"disableExternalDisplay"];
+    
+    if (wantsExternal && _externalVideoLayers == nil) {
+        NSArray* layers = [self videoLayersIn:_streamView.layer];
+        if (layers.count == 0) {
+            return;
+        }
+        Log(LOG_I, @"Showing the stream on the external display");
+        // Picture in Picture can't follow the video to another screen
+        [self tearDownPictureInPicture];
+        for (CALayer* layer in layers) {
+            [layer removeFromSuperlayer];
+            [host.layer addSublayer:layer];
+        }
+        _externalVideoLayers = layers;
+        [ExternalDisplay layoutVideoLayersInView:host aspectRatio:(CGFloat)self.streamConfig.width / self.streamConfig.height];
+        [self showExternalDisplayLabel:YES];
+    }
+    else if (!wantsExternal && _externalVideoLayers != nil) {
+        Log(LOG_I, @"Showing the stream on this screen again");
+        for (CALayer* layer in _externalVideoLayers) {
+            [layer removeFromSuperlayer];
+            [_streamView.layer insertSublayer:layer atIndex:0];
+        }
+        _externalVideoLayers = nil;
+        [_streamView setNeedsLayout];
+        [self showExternalDisplayLabel:NO];
+        [self setUpPictureInPicture];
+    }
+}
+
+- (void)showExternalDisplayLabel:(BOOL)show {
+    if (!show) {
+        [_externalDisplayLabel removeFromSuperview];
+        _externalDisplayLabel = nil;
+        return;
+    }
+    if (_externalDisplayLabel != nil) {
+        return;
+    }
+    _externalDisplayLabel = [[UILabel alloc] init];
+    _externalDisplayLabel.text = @"Playing on the external display.\nTouch and controls still work here.";
+    _externalDisplayLabel.numberOfLines = 0;
+    _externalDisplayLabel.textAlignment = NSTextAlignmentCenter;
+    _externalDisplayLabel.textColor = [UIColor secondaryLabelColor];
+    _externalDisplayLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    _externalDisplayLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    _externalDisplayLabel.userInteractionEnabled = NO;
+    [_streamView addSubview:_externalDisplayLabel];
+    [NSLayoutConstraint activateConstraints:@[
+        [_externalDisplayLabel.centerXAnchor constraintEqualToAnchor:_streamView.centerXAnchor],
+        [_externalDisplayLabel.centerYAnchor constraintEqualToAnchor:_streamView.centerYAnchor],
+    ]];
+}
+#endif
 
 #if !TARGET_OS_TV
 #pragma mark - Picture in Picture

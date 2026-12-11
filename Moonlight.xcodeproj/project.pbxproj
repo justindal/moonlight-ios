@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D41D195AF03BEA91AF /* ExternalDisplay.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4C5991F24F1D19780 /* ExternalDisplay.m */; };
 		A1B2C3D4872B96F187783C02 /* MetalVideoPresenter.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D495179F10841318F1 /* MetalVideoPresenter.m */; };
 		A1B2C3D4B226E222C15D0888 /* MetalVideoPresenter.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D495179F10841318F1 /* MetalVideoPresenter.m */; };
 		A1B2C3D43833A829BB9103B5 /* PassthroughTouchHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D48CA2CF573438A676 /* PassthroughTouchHandler.m */; };
@@ -249,6 +250,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D4C5991F24F1D19780 /* ExternalDisplay.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ExternalDisplay.m; sourceTree = "<group>"; };
+		A1B2C3D4A528F7015CB72F1F /* ExternalDisplay.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ExternalDisplay.h; sourceTree = "<group>"; };
 		A1B2C3D495179F10841318F1 /* MetalVideoPresenter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MetalVideoPresenter.m; sourceTree = "<group>"; };
 		A1B2C3D408D4754AFD42F0A3 /* MetalVideoPresenter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MetalVideoPresenter.h; sourceTree = "<group>"; };
 		A1B2C3D48CA2CF573438A676 /* PassthroughTouchHandler.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PassthroughTouchHandler.m; sourceTree = "<group>"; };
@@ -597,6 +600,8 @@
 		FB290CF919B2C406004C83CF /* Moonlight */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D4C5991F24F1D19780 /* ExternalDisplay.m */,
+				A1B2C3D4A528F7015CB72F1F /* ExternalDisplay.h */,
 				A1B2C3D4AF782CBB7D087621 /* Moonlight.entitlements */,
 				D4746EEA1CBC740C006FB401 /* Moonlight-Bridging-Header.h */,
 				FB89460419F646E200339C8A /* Crypto */,
@@ -1117,6 +1122,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D41D195AF03BEA91AF /* ExternalDisplay.m in Sources */,
 				A1B2C3D4B226E222C15D0888 /* MetalVideoPresenter.m in Sources */,
 				A1B2C3D43833A829BB9103B5 /* PassthroughTouchHandler.m in Sources */,
 				A1B2C3D47F355ABC7F932C1E /* WidgetSnapshot.swift in Sources */,

@@ -146,6 +146,12 @@ final class SettingsStore {
         set { update { UserDefaults.standard.set(!newValue, forKey: "disablePictureInPicture") } }
     }
 
+    /// Shows the video on a connected TV or monitor. On unless turned off.
+    var externalDisplay: Bool {
+        get { _ = revision; return !UserDefaults.standard.bool(forKey: "disableExternalDisplay") }
+        set { update { UserDefaults.standard.set(!newValue, forKey: "disableExternalDisplay") } }
+    }
+
     var statsOverlay: Bool {
         get { _ = revision; return settings.statsOverlay }
         set { update { settings.statsOverlay = newValue } }

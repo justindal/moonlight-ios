@@ -51,6 +51,9 @@ struct SettingsView: View {
                     Toggle(isOn: $store.pictureInPicture) {
                         SettingsLabel("Picture in Picture", systemImage: "pip")
                     }
+                    Toggle(isOn: $store.externalDisplay) {
+                        SettingsLabel("Use External Display", systemImage: "tv")
+                    }
                     if store.metalRenderer {
                         Toggle(isOn: $store.metalUpscaling) {
                             SettingsLabel("MetalFX Upscaling", systemImage: "arrow.up.backward.and.arrow.down.forward")
@@ -60,7 +63,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Display")
                 } footer: {
-                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Picture in Picture needs the System renderer.")
+                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Picture in Picture needs the System renderer. With an external display, the video plays there and this screen keeps touch and controls.")
                 }
 
                 Section("App") {
