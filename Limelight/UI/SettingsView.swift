@@ -213,6 +213,13 @@ private struct ControllersView: View {
             } footer: {
                 Text("For controllers with a Nintendo-style button layout.")
             }
+            Section {
+                NavigationLink("Remap Buttons") {
+                    ControllerButtonsView()
+                }
+            } footer: {
+                Text("DualSense controllers also get adaptive triggers, the light bar and motion when a game uses them.")
+            }
         }
         .navigationTitle("Controllers")
         .inlineNavigationTitle()

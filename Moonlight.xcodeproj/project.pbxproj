@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4EBAF1E30FBB9A69B /* ControllerButtonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4F4CAB4F130660057 /* ControllerButtonsView.swift */; };
+		A1B2C3D42DE3C3A3E3AAF213 /* ControllerButtonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4F4CAB4F130660057 /* ControllerButtonsView.swift */; };
 		A1B2C3D41D195AF03BEA91AF /* ExternalDisplay.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4C5991F24F1D19780 /* ExternalDisplay.m */; };
 		A1B2C3D4872B96F187783C02 /* MetalVideoPresenter.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D495179F10841318F1 /* MetalVideoPresenter.m */; };
 		A1B2C3D4B226E222C15D0888 /* MetalVideoPresenter.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D495179F10841318F1 /* MetalVideoPresenter.m */; };
@@ -250,6 +252,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D4F4CAB4F130660057 /* ControllerButtonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerButtonsView.swift; sourceTree = "<group>"; };
 		A1B2C3D4C5991F24F1D19780 /* ExternalDisplay.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ExternalDisplay.m; sourceTree = "<group>"; };
 		A1B2C3D4A528F7015CB72F1F /* ExternalDisplay.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ExternalDisplay.h; sourceTree = "<group>"; };
 		A1B2C3D495179F10841318F1 /* MetalVideoPresenter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MetalVideoPresenter.m; sourceTree = "<group>"; };
@@ -495,6 +498,7 @@
 		A1B2C3D40000000000000100 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D4F4CAB4F130660057 /* ControllerButtonsView.swift */,
 				A1B2C3D43529C509FE1E868A /* WidgetSnapshot.swift */,
 				A1B2C3D43982AA5E4EE9015C /* Intents.swift */,
 				A1B2C3D45719D9F5C1236CBD /* Tips.swift */,
@@ -1054,6 +1058,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4EBAF1E30FBB9A69B /* ControllerButtonsView.swift in Sources */,
 				A1B2C3D4872B96F187783C02 /* MetalVideoPresenter.m in Sources */,
 				A1B2C3D4C0B802B79C14E9FE /* Tips.swift in Sources */,
 				A1B2C3D4FD2E5315A52FC185 /* Theme.swift in Sources */,
@@ -1122,6 +1127,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D42DE3C3A3E3AAF213 /* ControllerButtonsView.swift in Sources */,
 				A1B2C3D41D195AF03BEA91AF /* ExternalDisplay.m in Sources */,
 				A1B2C3D4B226E222C15D0888 /* MetalVideoPresenter.m in Sources */,
 				A1B2C3D43833A829BB9103B5 /* PassthroughTouchHandler.m in Sources */,

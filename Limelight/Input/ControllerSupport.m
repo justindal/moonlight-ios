@@ -46,6 +46,9 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
     char _controllerNumbers;
     bool _multiController;
     bool _swapABXYButtons;
+    // Where each button bit goes, from the Controller Buttons setting
+    uint32_t _buttonRemap[32];
+    BOOL _hasButtonRemap;
     
     // Controller mouse mode
     NSTimer* _mouseModeTimer;
@@ -408,6 +411,26 @@ static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type
     }
 }
 
+// Reads the "buttonRemap" setting: button flag to button flag, where 0 turns the button off
+-(void) loadButtonRemap
+{
+    for (int bit = 0; bit < 32; bit++) {
+        _buttonRemap[bit] = 1u << bit;
+    }
+    _hasButtonRemap = NO;
+    
+    NSDictionary* remap = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"buttonRemap"];
+    for (NSString* key in remap) {
+        uint32_t from = (uint32_t)key.longLongValue;
+        NSNumber* to = remap[key];
+        if (from == 0 || (from & (from - 1)) != 0 || ![to isKindOfClass:[NSNumber class]]) {
+            continue;
+        }
+        _buttonRemap[__builtin_ctz(from)] = to.unsignedIntValue;
+        _hasButtonRemap = YES;
+    }
+}
+
 -(uint16_t) getActiveGamepadMask
 {
     return (_multiController ? _controllerNumbers : 1) | (_oscEnabled ? 1 : 0);
@@ -444,6 +467,16 @@ static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type
                 leftStickY = MAX_MAGNITUDE(leftStickY, controller.mergedWithController.lastLeftStickY);
                 rightStickX = MAX_MAGNITUDE(rightStickX, controller.mergedWithController.lastRightStickX);
                 rightStickY = MAX_MAGNITUDE(rightStickY, controller.mergedWithController.lastRightStickY);
+            }
+            
+            if (_hasButtonRemap) {
+                uint32_t remapped = 0;
+                for (int bit = 0; bit < 32; bit++) {
+                    if (buttonFlags & (1u << bit)) {
+                        remapped |= _buttonRemap[bit];
+                    }
+                }
+                buttonFlags = remapped;
             }
             
             if (self.inputPaused) {
@@ -1188,6 +1221,7 @@ static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type
     _controllerNumbers = 0;
     _multiController = streamConfig.multiController;
     _swapABXYButtons = streamConfig.swapABXYButtons;
+    [self loadButtonRemap];
     _delegate = delegate;
 
     _oscController = [[Controller alloc] init];
