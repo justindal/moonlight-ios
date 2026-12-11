@@ -713,6 +713,12 @@
     [_controllerSupport setControllerLed:controllerNumber r:r g:g b:b];
 }
 
+- (void) setAdaptiveTriggers:(uint16_t)controllerNumber eventFlags:(uint8_t)eventFlags typeLeft:(uint8_t)typeLeft typeRight:(uint8_t)typeRight left:(NSData*)left right:(NSData*)right {
+    Log(LOG_I, @"Set adaptive triggers on gamepad %d: %02x %02x %02x", controllerNumber, eventFlags, typeLeft, typeRight);
+    
+    [_controllerSupport setAdaptiveTriggers:controllerNumber eventFlags:eventFlags typeLeft:typeLeft typeRight:typeRight left:left right:right];
+}
+
 - (void)connectionStatusUpdate:(int)status {
     Log(LOG_W, @"Connection status update: %d", status);
     

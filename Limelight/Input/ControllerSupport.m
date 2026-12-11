@@ -195,6 +195,92 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
     }
 }
 
+// Applies one DualSense trigger effect, as Sunshine forwards it from the game.
+// The payload follows the DualSense output report: zones are 10 trigger
+// positions, and zone strengths are packed 3 bits each.
+static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type, const uint8_t* p) API_AVAILABLE(ios(15.4), tvos(15.4))
+{
+    uint16_t activeZones = p[0] | (p[1] << 8);
+    uint32_t zoneValues = p[2] | (p[3] << 8) | (p[4] << 16) | ((uint32_t)p[5] << 24);
+    
+    switch (type) {
+        case 0x01: // Simple feedback: start position, strength
+            [trigger setModeFeedbackWithStartPosition:p[0] / 255.0f resistiveStrength:p[1] / 255.0f];
+            break;
+        case 0x02: // Simple weapon: start, end, strength
+            [trigger setModeWeaponWithStartPosition:p[0] / 255.0f endPosition:p[1] / 255.0f resistiveStrength:p[2] / 255.0f];
+            break;
+        case 0x06: // Simple vibration: frequency, amplitude, start position
+            [trigger setModeVibrationWithStartPosition:p[2] / 255.0f amplitude:p[1] / 255.0f frequency:p[0] / 255.0f];
+            break;
+        case 0x21: { // Feedback by zone
+            GCDualSenseAdaptiveTriggerPositionalResistiveStrengths strengths = {0};
+            for (int zone = 0; zone < 10; zone++) {
+                if (activeZones & (1 << zone)) {
+                    strengths.values[zone] = (((zoneValues >> (zone * 3)) & 7) + 1) / 8.0f;
+                }
+            }
+            [trigger setModeFeedbackWithResistiveStrengths:strengths];
+            break;
+        }
+        case 0x25: { // Weapon: the lowest and highest set zones are the start and end
+            int start = -1, end = -1;
+            for (int zone = 0; zone < 10; zone++) {
+                if (activeZones & (1 << zone)) {
+                    if (start < 0) start = zone;
+                    end = zone;
+                }
+            }
+            if (start < 0 || end <= start) {
+                [trigger setModeOff];
+                break;
+            }
+            [trigger setModeWeaponWithStartPosition:start / 9.0f endPosition:end / 9.0f resistiveStrength:((p[2] & 7) + 1) / 8.0f];
+            break;
+        }
+        case 0x26: { // Vibration by zone, with the frequency in byte 8
+            GCDualSenseAdaptiveTriggerPositionalAmplitudes amplitudes = {0};
+            for (int zone = 0; zone < 10; zone++) {
+                if (activeZones & (1 << zone)) {
+                    amplitudes.values[zone] = (((zoneValues >> (zone * 3)) & 7) + 1) / 8.0f;
+                }
+            }
+            [trigger setModeVibrationWithAmplitudes:amplitudes frequency:p[8] / 255.0f];
+            break;
+        }
+        default:
+            // Off (0x05), and effects the system can't play, such as bow and galloping
+            [trigger setModeOff];
+            break;
+    }
+}
+
+-(void) setAdaptiveTriggers:(uint16_t)controllerNumber eventFlags:(uint8_t)eventFlags typeLeft:(uint8_t)typeLeft typeRight:(uint8_t)typeRight left:(NSData*)left right:(NSData*)right {
+    if (@available(iOS 15.4, tvOS 15.4, *)) {
+        Controller* controller = [_controllers objectForKey:[NSNumber numberWithInteger:controllerNumber]];
+        if (![controller.gamepad.extendedGamepad isKindOfClass:[GCDualSenseGamepad class]] || left.length < DS_EFFECT_PAYLOAD_SIZE || right.length < DS_EFFECT_PAYLOAD_SIZE) {
+            return;
+        }
+        GCDualSenseGamepad* gamepad = (GCDualSenseGamepad*)controller.gamepad.extendedGamepad;
+        if (eventFlags & DS_EFFECT_LEFT_TRIGGER) {
+            applyTriggerEffect(gamepad.leftTrigger, typeLeft, left.bytes);
+        }
+        if (eventFlags & DS_EFFECT_RIGHT_TRIGGER) {
+            applyTriggerEffect(gamepad.rightTrigger, typeRight, right.bytes);
+        }
+    }
+}
+
+-(void) resetAdaptiveTriggers:(Controller*)controller {
+    if (@available(iOS 15.4, tvOS 15.4, *)) {
+        if ([controller.gamepad.extendedGamepad isKindOfClass:[GCDualSenseGamepad class]]) {
+            GCDualSenseGamepad* gamepad = (GCDualSenseGamepad*)controller.gamepad.extendedGamepad;
+            [gamepad.leftTrigger setModeOff];
+            [gamepad.rightTrigger setModeOff];
+        }
+    }
+}
+
 -(void) updateLeftStick:(Controller*)controller x:(short)x y:(short)y
 {
     @synchronized(controller) {
@@ -1368,6 +1454,7 @@ static float mouseModeAxis(int16_t value)
     for (Controller* controller in [_controllers allValues]) {
         [self cleanupControllerHaptics:controller];
         [self cleanupControllerMotion:controller];
+        [self resetAdaptiveTriggers:controller];
         [self cleanupControllerBattery:controller];
     }
     [_controllers removeAllObjects];
