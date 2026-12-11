@@ -61,7 +61,7 @@ struct HomeView: View {
                                 GameTile(game: game)
                                     .frame(width: 120)
                             }
-                            .buttonStyle(.plain)
+                            .tileButtonStyle()
                             .contextMenu { GameMenu(game: game) }
                         }
                     }
@@ -82,7 +82,7 @@ struct HomeView: View {
                     NavigationLink(value: PCRoute(hostID: host.id)) {
                         HostCard(host: host)
                     }
-                    .buttonStyle(.plain)
+                    .rowButtonStyle()
                 }
             }
             .padding(.horizontal)

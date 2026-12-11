@@ -53,3 +53,25 @@ extension View {
         #endif
     }
 }
+
+extension View {
+    /// Box art tiles: plain on iOS, the lifted focus effect on tvOS.
+    @ViewBuilder
+    func tileButtonStyle() -> some View {
+        #if os(tvOS)
+        buttonStyle(.borderless)
+        #else
+        buttonStyle(.plain)
+        #endif
+    }
+
+    /// Rows such as a PC: plain on iOS, a focusable card on tvOS.
+    @ViewBuilder
+    func rowButtonStyle() -> some View {
+        #if os(tvOS)
+        buttonStyle(.card)
+        #else
+        buttonStyle(.plain)
+        #endif
+    }
+}

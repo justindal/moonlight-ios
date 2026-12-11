@@ -12,7 +12,11 @@ struct PCDetailView: View {
     @State private var confirmsRemove = false
     @State private var testResult: AlertMessage?
 
+    #if os(tvOS)
+    private let columns = [GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 48, alignment: .top)]
+    #else
     private let columns = [GridItem(.adaptive(minimum: 96, maximum: 150), spacing: 14, alignment: .top)]
+    #endif
 
     var body: some View {
         if let host = hosts.host(hostID) {
@@ -40,7 +44,7 @@ struct PCDetailView: View {
                             } label: {
                                 GameTile(game: game, showsHost: false)
                             }
-                            .buttonStyle(.plain)
+                            .tileButtonStyle()
                             .contextMenu { GameMenu(game: game) }
                         }
                     }

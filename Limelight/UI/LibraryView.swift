@@ -15,7 +15,11 @@ struct LibraryView: View {
     @State private var hostFilter: String?
     @State private var query = ""
 
+    #if os(tvOS)
+    private let columns = [GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 48, alignment: .top)]
+    #else
     private let columns = [GridItem(.adaptive(minimum: 104, maximum: 170), spacing: 16, alignment: .top)]
+    #endif
 
     var body: some View {
         ScrollView {
@@ -36,7 +40,7 @@ struct LibraryView: View {
                         } label: {
                             GameTile(game: game, showsHost: hostFilter == nil && hosts.hosts.count > 1)
                         }
-                        .buttonStyle(.plain)
+                        .tileButtonStyle()
                         .contextMenu { GameMenu(game: game) }
                     }
                 }
@@ -97,7 +101,7 @@ struct LibraryView: View {
                     .padding(.vertical, 10)
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .rowButtonStyle()
                 Divider()
             }
         }

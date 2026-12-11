@@ -8,9 +8,7 @@
 #import "SceneDelegate.h"
 #import "AppDelegate.h"
 
-#if !TARGET_OS_TV
 #import "Moonlight-Swift.h"
-#endif
 
 @implementation SceneDelegate
 
@@ -38,11 +36,7 @@
     UIWindowScene* windowScene = (UIWindowScene*)scene;
 
     self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
-#if TARGET_OS_TV
-    self.window.rootViewController = [[UIStoryboard storyboardWithName:@"Main" bundle:nil] instantiateInitialViewController];
-#else
     self.window.rootViewController = [RootViewFactory makeRootViewController];
-#endif
     [self.window makeKeyAndVisible];
 
 #if !TARGET_OS_TV

@@ -16,6 +16,8 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
+            // A full-screen cover is see-through on tvOS
+            Color.black.ignoresSafeArea()
             switch page {
             case .welcome: welcome
             case .network: network
@@ -111,7 +113,7 @@ struct OnboardingView: View {
                             .background(.background.secondary, in: .rect(cornerRadius: 14, style: .continuous))
                             .contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .rowButtonStyle()
                     }
                 }
 
@@ -181,6 +183,14 @@ struct OnboardingView: View {
 
 /// A first-run page: a symbol, a title and message, its content and its buttons.
 private struct OnboardingPage<Content: View, Actions: View>: View {
+    #if os(tvOS)
+    static var contentWidth: CGFloat { 900 }
+    static var buttonWidth: CGFloat { 560 }
+    #else
+    static var contentWidth: CGFloat { 480 }
+    static var buttonWidth: CGFloat { 360 }
+    #endif
+
     let symbol: String
     let title: LocalizedStringKey
     let message: LocalizedStringKey
@@ -207,7 +217,7 @@ private struct OnboardingPage<Content: View, Actions: View>: View {
                     }
                     content
                 }
-                .frame(maxWidth: 480)
+                .frame(maxWidth: Self.contentWidth)
                 .padding(.horizontal, 24)
                 .padding(.top, 48)
                 .frame(maxWidth: .infinity)
@@ -217,7 +227,7 @@ private struct OnboardingPage<Content: View, Actions: View>: View {
             VStack {
                 actions
                     .controlSize(.large)
-                    .frame(maxWidth: 360)
+                    .frame(maxWidth: Self.buttonWidth)
             }
             .padding(24)
         }
@@ -235,7 +245,11 @@ private struct FeatureRow: View {
             Image(systemName: symbol)
                 .font(.title2)
                 .foregroundStyle(Color.moonlightAccent)
+                #if os(tvOS)
+                .frame(width: 72)
+                #else
                 .frame(width: 36)
+                #endif
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
