@@ -6,6 +6,7 @@
 //  Copyright © 2018 Moonlight Game Streaming Project. All rights reserved.
 //
 
+#import "InputPreferences.h"
 #import "KeyboardSupport.h"
 #include <Limelight.h>
 
@@ -259,10 +260,54 @@
         }
     }
     
+    if (InputPreferencesSwapCommandControl()) {
+        // Command works like Control on the PC, as in Mac shortcuts, and Control becomes the Windows key
+        BOOL ctrl = (modifierFlags & MODIFIER_CTRL) != 0;
+        BOOL meta = (modifierFlags & MODIFIER_META) != 0;
+        modifierFlags &= ~(MODIFIER_CTRL | MODIFIER_META);
+        if (ctrl) modifierFlags |= MODIFIER_META;
+        if (meta) modifierFlags |= MODIFIER_CTRL;
+        switch (keyCode) {
+            case 0x5B: keyCode = 0xA2; break; // Left Command -> Left Control
+            case 0x5C: keyCode = 0xA3; break; // Right Command -> Right Control
+            case 0xA2: keyCode = 0x5B; break;
+            case 0xA3: keyCode = 0x5C; break;
+        }
+    }
+    
     LiSendKeyboardEvent(0x8000 | keyCode,
                         down ? KEY_ACTION_DOWN : KEY_ACTION_UP,
                         modifierFlags);
     return true;
+}
+
++ (void)sendKeyCommand:(UIKeyCommand*)command {
+    // Captured system shortcuts: Command-Space, Command-H and the like. The modifier
+    // keys already went to the PC as they were pressed, so only the key is sent here.
+    NSString* input = command.input.uppercaseString;
+    if (input.length != 1) {
+        return;
+    }
+    unichar c = [input characterAtIndex:0];
+    if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ')) {
+        return;
+    }
+    
+    char modifierFlags = 0;
+    if (command.modifierFlags & UIKeyModifierShift) modifierFlags |= MODIFIER_SHIFT;
+    if (command.modifierFlags & UIKeyModifierAlternate) modifierFlags |= MODIFIER_ALT;
+    BOOL control = (command.modifierFlags & UIKeyModifierControl) != 0;
+    BOOL meta = (command.modifierFlags & UIKeyModifierCommand) != 0;
+    if (InputPreferencesSwapCommandControl()) {
+        BOOL swap = control;
+        control = meta;
+        meta = swap;
+    }
+    if (control) modifierFlags |= MODIFIER_CTRL;
+    if (meta) modifierFlags |= MODIFIER_META;
+    
+    LiSendKeyboardEvent(0x8000 | c, KEY_ACTION_DOWN, modifierFlags);
+    LiSendKeyboardEvent(0x8000 | c, KEY_ACTION_UP, modifierFlags);
 }
 
 + (struct KeyEvent)translateKeyEvent:(unichar)inputChar withModifierFlags:(UIKeyModifierFlags)modifierFlags {

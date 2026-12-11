@@ -233,9 +233,41 @@ private struct ControllersView: View {
 
 private struct KeyboardMouseView: View {
     @Bindable var store: SettingsStore
+    @AppStorage("scrollSpeed") private var scrollSpeed = 1.0
+    @AppStorage("reverseScroll") private var reverseScroll = false
+    @AppStorage("swapCommandControl") private var swapCommandControl = false
+    @AppStorage("captureSystemShortcuts") private var captureSystemShortcuts = false
+
+    private static let scrollSpeeds: [Double] = [0.25, 0.5, 1, 1.5, 2, 3, 4]
 
     var body: some View {
         Form {
+            Section {
+                Picker("Scroll Speed", selection: $scrollSpeed) {
+                    ForEach(Self.scrollSpeeds, id: \.self) { speed in
+                        Text(speed == 1 ? String(localized: "Normal") : "\(speed.formatted())×").tag(speed)
+                    }
+                }
+                Toggle("Reverse Scrolling", isOn: $reverseScroll)
+            } header: {
+                Text("Scrolling")
+            } footer: {
+                Text("Applies to mice, trackpads and two-finger scrolling on the screen.")
+            }
+            Section {
+                Toggle("Swap Command and Control", isOn: $swapCommandControl)
+                #if os(iOS)
+                Toggle("Send System Shortcuts to the PC", isOn: $captureSystemShortcuts)
+                #endif
+            } header: {
+                Text("Keyboard")
+            } footer: {
+                #if os(iOS)
+                Text("Swapping makes Mac shortcuts like Command-C work on the PC. System shortcuts like Command-Space and Command-H go to the PC instead of leaving the stream. Command-Tab and the Globe key always stay with iPadOS.")
+                #else
+                Text("Swapping makes Mac shortcuts like Command-C work on the PC.")
+                #endif
+            }
             Section {
                 Toggle("Citrix X1 Mouse Support", isOn: $store.btMouseSupport)
             } footer: {

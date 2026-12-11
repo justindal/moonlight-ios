@@ -13,6 +13,7 @@
 #import "ControllerSupport.h"
 #import "KeyboardSupport.h"
 #import "RelativeTouchHandler.h"
+#import "InputPreferences.h"
 #import "AbsoluteTouchHandler.h"
 #if !TARGET_OS_TV
 #import "PassthroughTouchHandler.h"
@@ -58,6 +59,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     self->streamAspectRatio = (float)streamConfig.width / (float)streamConfig.height;
     
     TemporarySettings* settings = [[[DataManager alloc] init] getSettings];
+    InputPreferencesReload();
     
     keysDown = [[NSMutableSet alloc] init];
     keyInputField = [[KeyboardInputField alloc] initWithFrame:CGRectZero];
@@ -846,7 +848,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     {
         short translationDeltaY = ((currentScrollTranslation.y - lastScrollTranslation.y) / self.bounds.size.height) * translationMultiplier;
         if (translationDeltaY != 0) {
-            LiSendHighResScrollEvent(translationDeltaY);
+            InputPreferencesSendScroll(translationDeltaY);
             lastScrollTranslation = currentScrollTranslation;
         }
     }
@@ -855,7 +857,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         short translationDeltaX = ((currentScrollTranslation.x - lastScrollTranslation.x) / self.bounds.size.width) * translationMultiplier;
         if (translationDeltaX != 0) {
             // Direction is reversed from vertical scrolling
-            LiSendHighResHScrollEvent(-translationDeltaX);
+            InputPreferencesSendHScroll(-translationDeltaX);
             lastScrollTranslation = currentScrollTranslation;
         }
     }
@@ -881,7 +883,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     {
         short translationDeltaY = currentScrollTranslation.y - lastScrollTranslation.y;
         if (translationDeltaY != 0) {
-            LiSendScrollEvent(translationDeltaY > 0 ? 1 : -1);
+            InputPreferencesSendScroll(translationDeltaY > 0 ? 120 : -120);
         }
     }
 
@@ -889,7 +891,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         short translationDeltaX = currentScrollTranslation.x - lastScrollTranslation.x;
         if (translationDeltaX != 0) {
             // Direction is reversed from vertical scrolling
-            LiSendHScrollEvent(translationDeltaX < 0 ? 1 : -1);
+            InputPreferencesSendHScroll(translationDeltaX < 0 ? 120 : -120);
         }
     }
     
@@ -996,6 +998,40 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     return YES;
 }
 
+- (void)capturedShortcut:(UIKeyCommand *)cmd {
+    if (!self.inputPaused) {
+        [KeyboardSupport sendKeyCommand:cmd];
+    }
+}
+
+// System shortcuts that would otherwise leave the stream, sent to the PC instead
+- (void)addCapturedShortcuts:(NSMutableArray<UIKeyCommand *> *)commands {
+#if !TARGET_OS_TV
+    if (!InputPreferencesCaptureSystemShortcuts()) {
+        return;
+    }
+    NSArray* shortcuts = @[
+        @[@" ", @(UIKeyModifierCommand)],
+        @[@"h", @(UIKeyModifierCommand)],
+        @[@"m", @(UIKeyModifierCommand)],
+        @[@"q", @(UIKeyModifierCommand)],
+        @[@"w", @(UIKeyModifierCommand)],
+        @[@"3", @(UIKeyModifierCommand | UIKeyModifierShift)],
+        @[@"4", @(UIKeyModifierCommand | UIKeyModifierShift)],
+        @[@"5", @(UIKeyModifierCommand | UIKeyModifierShift)],
+        @[@"d", @(UIKeyModifierCommand | UIKeyModifierAlternate)],
+        @[@"a", @(UIKeyModifierCommand | UIKeyModifierShift)],
+    ];
+    for (NSArray* shortcut in shortcuts) {
+        UIKeyCommand* command = [UIKeyCommand keyCommandWithInput:shortcut[0]
+                                                    modifierFlags:[shortcut[1] integerValue]
+                                                           action:@selector(capturedShortcut:)];
+        command.wantsPriorityOverSystemBehavior = YES;
+        [commands addObject:command];
+    }
+#endif
+}
+
 - (NSArray<UIKeyCommand *> *)keyCommands
 {
     NSString *charset = @"qwertyuiopasdfghjklzxcvbnm1234567890\t§[]\\'\"/.,`<>-´ç+`¡'º;ñ= ";
@@ -1036,6 +1072,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
                                                        action:@selector(specialCharPressed:)]];
     }
     
+    [self addCapturedShortcuts:commands];
     return commands;
 }
 
@@ -1083,7 +1120,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 }
 
 - (void)wheelDidScrollWithIdentifier:(NSUUID * _Nonnull)identifier deltaZ:(int8_t)deltaZ {
-    LiSendScrollEvent(deltaZ);
+    InputPreferencesSendScroll(deltaZ * 120);
 }
 
 #if !TARGET_OS_TV

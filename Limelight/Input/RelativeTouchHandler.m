@@ -6,6 +6,7 @@
 //  Copyright © 2020 Moonlight Game Streaming Project. All rights reserved.
 //
 
+#import "InputPreferences.h"
 #import "RelativeTouchHandler.h"
 
 #include <Limelight.h>
@@ -108,7 +109,7 @@ static const int REFERENCE_HEIGHT = 720;
         
         CGPoint avgLocation = CGPointMake((firstLocation.x + secondLocation.x) / 2, (firstLocation.y + secondLocation.y) / 2);
         if (touchLocation.y != avgLocation.y) {
-            LiSendHighResScrollEvent((avgLocation.y - touchLocation.y) * 10);
+            InputPreferencesSendScroll((avgLocation.y - touchLocation.y) * 10);
         }
 
         // If we've moved far enough to confirm this wasn't just human/machine error,

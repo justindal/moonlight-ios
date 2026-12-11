@@ -13,6 +13,7 @@
 
 #import "DataManager.h"
 #include "Limelight.h"
+#import "InputPreferences.h"
 
 @import GameController;
 @import AudioToolbox;
@@ -1036,7 +1037,7 @@ static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type
         
         if (truncatedScrollX != 0) {
             // Direction is reversed from vertical scrolling
-            LiSendHighResHScrollEvent(-truncatedScrollX * 20);
+            InputPreferencesSendHScroll(-truncatedScrollX * 20);
             
             self->accumulatedScrollX -= truncatedScrollX;
         }
@@ -1047,7 +1048,7 @@ static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type
         short truncatedScrollY = (short)self->accumulatedScrollY;
         
         if (truncatedScrollY != 0) {
-            LiSendHighResScrollEvent(truncatedScrollY * 20);
+            InputPreferencesSendScroll(truncatedScrollY * 20);
             
             self->accumulatedScrollY -= truncatedScrollY;
         }
