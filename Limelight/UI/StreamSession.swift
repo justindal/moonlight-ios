@@ -18,6 +18,11 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
         case off, compact, detailed
     }
 
+    /// On-screen controls, using OnScreenControlsLevel's values.
+    enum ControlsMode: Int {
+        case off = 0, auto = 1, simple = 2, full = 3
+    }
+
     struct Stage: Identifiable, Equatable {
         let id: String
         var isComplete: Bool
@@ -50,7 +55,20 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
         }
     }
 
-    var isMenuOpen = false
+    var isMenuOpen = false {
+        didSet {
+            if isMenuOpen != oldValue { actions?.setInputPaused(isMenuOpen) }
+        }
+    }
+
+    /// Nil when on-screen controls aren't available, such as in absolute touch mode.
+    var controlsMode: ControlsMode? {
+        didSet {
+            if let controlsMode, controlsMode != oldValue, controlsMode != .auto {
+                actions?.setOnScreenControlsLevel(controlsMode.rawValue)
+            }
+        }
+    }
     /// The handle shows for a few seconds after the stream starts and when the top edge is touched.
     private(set) var isHandleVisible = false
     @ObservationIgnored private var hideHandleTask: Task<Void, Never>?
@@ -118,6 +136,12 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
     func openMenu() {
         guard phase == .streaming else { return }
         StreamMenuTip().invalidate(reason: .actionPerformed)
+        if let actions, actions.supportsOnScreenControls() {
+            // Levels above Full are the automatic ones chosen for a connected controller
+            controlsMode = ControlsMode(rawValue: actions.onScreenControlsLevel()) ?? .auto
+        } else {
+            controlsMode = nil
+        }
         withAnimation(.spring(duration: 0.35)) { isMenuOpen = true }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }

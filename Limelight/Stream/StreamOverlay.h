@@ -20,6 +20,13 @@ NS_ASSUME_NONNULL_BEGIN
 // Presses Windows virtual-key codes in order, then releases them in reverse.
 - (void)sendKeyCombo:(NSArray<NSNumber*>*)keyCodes;
 - (void)setStatsVisible:(BOOL)visible;
+// Holds keyboard and controller input back from the PC, while the stream menu is open.
+- (void)setInputPaused:(BOOL)paused;
+// Whether on-screen controls can be shown. They're off in absolute touch mode.
+- (BOOL)supportsOnScreenControls;
+// Off, Simple or Full, as an OnScreenControlsLevel.
+- (NSInteger)onScreenControlsLevel;
+- (void)setOnScreenControlsLevel:(NSInteger)level;
 
 @end
 

@@ -16,6 +16,12 @@
 - (void) userInteractionBegan;
 - (void) userInteractionEnded;
 
+@optional
+// Ctrl+Alt+Shift+M
+- (void) streamMenuShortcutPressed;
+// Ctrl+Alt+Shift+V
+- (void) pasteShortcutPressed;
+
 @end
 
 #if TARGET_OS_TV
@@ -30,6 +36,12 @@
 - (void) showOnScreenControls;
 - (void) toggleKeyboard;
 - (OnScreenControlsLevel) getCurrentOscState;
+- (void) setOnScreenControlsLevel:(OnScreenControlsLevel)level;
+// False in absolute touch mode, where on-screen controls are off
+- (BOOL) supportsOnScreenControls;
+
+// Stops sending key presses while the stream menu is open. Key releases still go through.
+@property (nonatomic) BOOL inputPaused;
 
 #if !TARGET_OS_TV
 - (void) updateCursorLocation:(CGPoint)location isMouse:(BOOL)isMouse;

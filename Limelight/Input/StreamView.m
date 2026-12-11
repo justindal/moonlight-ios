@@ -169,6 +169,49 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 #endif
 }
 
+- (void) setOnScreenControlsLevel:(OnScreenControlsLevel)level {
+#if !TARGET_OS_TV
+    if ([self supportsOnScreenControls]) {
+        [onScreenControls setLevel:level];
+        [onScreenControls show];
+    }
+#endif
+}
+
+- (BOOL) supportsOnScreenControls {
+#if TARGET_OS_TV
+    return NO;
+#else
+    return onScreenControls != nil && ![touchHandler isKindOfClass:[AbsoluteTouchHandler class]];
+#endif
+}
+
+// Handles Moonlight's own Ctrl+Alt+Shift shortcuts. Returns YES if the press was one.
+- (BOOL) handleShortcutPress:(UIPress*)press API_AVAILABLE(ios(13.4)) {
+    UIKey* key = press.key;
+    UIKeyModifierFlags required = UIKeyModifierControl | UIKeyModifierAlternate | UIKeyModifierShift;
+    if (key == nil || (key.modifierFlags & required) != required) {
+        return NO;
+    }
+    
+    switch (key.keyCode) {
+        case UIKeyboardHIDUsageKeyboardM:
+            if ([interactionDelegate respondsToSelector:@selector(streamMenuShortcutPressed)]) {
+                [interactionDelegate streamMenuShortcutPressed];
+                return YES;
+            }
+            return NO;
+        case UIKeyboardHIDUsageKeyboardV:
+            if ([interactionDelegate respondsToSelector:@selector(pasteShortcutPressed)]) {
+                [interactionDelegate pasteShortcutPressed];
+                return YES;
+            }
+            return NO;
+        default:
+            return NO;
+    }
+}
+
 - (OnScreenControlsLevel) getCurrentOscState {
     if (onScreenControls == nil) {
         return OnScreenControlsLevelOff;
@@ -585,6 +628,14 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     
     if (@available(iOS 13.4, tvOS 13.4, *)) {
         for (UIPress* press in presses) {
+            if ([self handleShortcutPress:press]) {
+                handled = YES;
+                continue;
+            }
+            if (self.inputPaused) {
+                continue;
+            }
+            
             // For now, we'll treated it as handled if we handle at least one of the
             // UIPress events inside the set.
             if ([KeyboardSupport sendKeyEventForPress:press down:YES]) {

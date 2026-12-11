@@ -21,6 +21,9 @@
 
 @interface ControllerSupport : NSObject
 
+// Sends released buttons and centered sticks instead of the real state, while the stream menu is open
+@property (atomic) BOOL inputPaused;
+
 -(id) initWithConfig:(StreamConfiguration*)streamConfig delegate:(id<ControllerSupportDelegate>)delegate;
 -(void) connectionEstablished;
 

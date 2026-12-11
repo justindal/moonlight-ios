@@ -270,7 +270,7 @@ private struct StreamMenu: View {
                 MenuTile("Paste", systemImage: "doc.on.clipboard", tint: .primary) { session.pasteClipboard() }
             }
 
-            HStack(spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 Menu {
                     ForEach(SpecialKey.allCases) { key in
                         Button(key.title) { session.send(key) }
@@ -288,10 +288,25 @@ private struct StreamMenu: View {
                 } label: {
                     MenuRowLabel(title: "Stats", value: statsLabel, systemImage: "chart.bar.xaxis")
                 }
+
+                if session.controlsMode != nil {
+                    Menu {
+                        Picker("On-Screen Controls", selection: $session.controlsMode) {
+                            Text("Off").tag(StreamSession.ControlsMode?.some(.off))
+                            if session.controlsMode == .auto {
+                                Text("Automatic").tag(StreamSession.ControlsMode?.some(.auto))
+                            }
+                            Text("Simple").tag(StreamSession.ControlsMode?.some(.simple))
+                            Text("Full").tag(StreamSession.ControlsMode?.some(.full))
+                        }
+                    } label: {
+                        MenuRowLabel(title: "Controls", value: controlsLabel, systemImage: "gamecontroller")
+                    }
+                }
             }
             .tint(.white)
 
-            Text("Swipe from the left edge, or hold Start, Select, L1 and R1, to open this menu. Three fingers opens the keyboard.")
+            Text("Swipe from the left edge, press Ctrl-Alt-Shift-M, or hold Start, Select, L1 and R1 to open this menu. Ctrl-Alt-Shift-V pastes. Three fingers opens the keyboard.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -337,6 +352,15 @@ private struct StreamMenu: View {
         case .off: "Off"
         case .compact: "Compact"
         case .detailed: "Detailed"
+        }
+    }
+
+    private var controlsLabel: LocalizedStringKey {
+        switch session.controlsMode {
+        case .off, nil: "Off"
+        case .auto: "Auto"
+        case .simple: "Simple"
+        case .full: "Full"
         }
     }
 }

@@ -354,6 +354,12 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
                 rightStickY = MAX_MAGNITUDE(rightStickY, controller.mergedWithController.lastRightStickY);
             }
             
+            if (self.inputPaused) {
+                buttonFlags = 0;
+                leftTrigger = rightTrigger = 0;
+                leftStickX = leftStickY = rightStickX = rightStickY = 0;
+            }
+            
             // Player 1 is always present for OSC
             LiSendMultiControllerEvent(_multiController ? controller.playerIndex : 0, [self getActiveGamepadMask],
                                        buttonFlags, leftTrigger, rightTrigger,

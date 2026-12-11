@@ -828,6 +828,36 @@
 #endif
 }
 
+- (void)setInputPaused:(BOOL)paused {
+    _controllerSupport.inputPaused = paused;
+    _streamView.inputPaused = paused;
+}
+
+- (BOOL)supportsOnScreenControls {
+    return [_streamView supportsOnScreenControls];
+}
+
+- (NSInteger)onScreenControlsLevel {
+    return [_streamView getCurrentOscState];
+}
+
+- (void)setOnScreenControlsLevel:(NSInteger)level {
+    [_streamView setOnScreenControlsLevel:(OnScreenControlsLevel)level];
+}
+
+- (void)streamMenuShortcutPressed {
+    [self.overlay openMenu];
+}
+
+- (void)pasteShortcutPressed {
+#if !TARGET_OS_TV
+    NSString* text = UIPasteboard.generalPasteboard.string;
+    if (text.length > 0) {
+        [self sendText:text];
+    }
+#endif
+}
+
 - (void) streamExitRequested {
     if (self.overlay != nil) {
         // The combo opens the stream menu, which has Disconnect
