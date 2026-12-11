@@ -50,6 +50,9 @@
     if (connectionOptions.shortcutItem != nil) {
         [self queueShortcutItem:connectionOptions.shortcutItem completionHandler:nil];
     }
+    for (UIOpenURLContext* context in connectionOptions.URLContexts) {
+        [HostStore handleOpenURL:context.URL];
+    }
 #endif
 }
 
@@ -61,6 +64,13 @@
 #if !TARGET_OS_TV
 - (void)windowScene:(UIWindowScene *)windowScene performActionForShortcutItem:(UIApplicationShortcutItem *)shortcutItem completionHandler:(void (^)(BOOL))completionHandler {
     [self queueShortcutItem:shortcutItem completionHandler:completionHandler];
+}
+
+// moonlight://play links from the home screen widget
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+    for (UIOpenURLContext* context in URLContexts) {
+        [HostStore handleOpenURL:context.URL];
+    }
 }
 
 - (void)queueShortcutItem:(UIApplicationShortcutItem*)shortcutItem completionHandler:(void (^)(BOOL))completionHandler {

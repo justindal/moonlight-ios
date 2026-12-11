@@ -2,6 +2,7 @@ import Observation
 import SwiftUI
 import UIKit
 import os
+import WidgetKit
 
 /// A PC as the views see it: a snapshot of a TemporaryHost.
 struct HostItem: Identifiable, Hashable {
@@ -141,6 +142,8 @@ final class HostStore: NSObject {
     }
 
     func stopDiscovery() {
+        // Box art may have arrived since the games were listed
+        updateWidgets()
         pollTask?.cancel()
         pollTask = nil
         discovery.stopDiscovery()
@@ -239,8 +242,44 @@ final class HostStore: NSObject {
             games = newGames
             updateShortcuts()
             MoonlightShortcuts.updateAppShortcutParameters()
+            updateWidgets()
         }
         playPendingGame()
+    }
+
+    // MARK: Widgets
+
+    /// Writes the most recent games, or the first few when none were played, for the widget.
+    func updateWidgets() {
+        guard let container = WidgetSnapshot.containerURL else { return }
+        let visible = games.filter { !$0.isHidden }
+        let played = visible.filter { recents[$0.id] != nil }.sorted { recents[$0.id]! > recents[$1.id]! }
+        let picked = Array((played + visible.filter { recents[$0.id] == nil }).prefix(4))
+
+        let snapshot = WidgetSnapshot(games: picked.map { game in
+            let file = "art-\(game.id.replacingOccurrences(of: "/", with: "-")).jpg"
+            let target = container.appendingPathComponent(file)
+            var hasArt = FileManager.default.fileExists(atPath: target.path)
+            if !hasArt, let source = boxArtURL(for: game), let image = UIImage(contentsOfFile: source.path),
+               let data = image.preparingThumbnail(of: CGSize(width: 300, height: 400))?.jpegData(compressionQuality: 0.8) {
+                hasArt = (try? data.write(to: target, options: .atomic)) != nil
+            }
+            return WidgetSnapshot.Game(id: game.id, name: game.name, pcName: game.hostName, artFile: hasArt ? file : nil)
+        })
+        guard snapshot.games != WidgetSnapshot.load()?.games else { return }
+        snapshot.save()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Plays the game in a moonlight://play link from the widget.
+    @objc static func handleOpenURL(_ url: URL) -> Bool {
+        guard let gameID = WidgetSnapshot.gameID(from: url) else { return false }
+        if let current {
+            current.playWhenReady(gameID: gameID)
+        } else {
+            launchGameID = gameID
+        }
+        return true
     }
 
     // MARK: Siri and Shortcuts
@@ -500,6 +539,7 @@ final class HostStore: NSObject {
 
         recents[game.id] = .now
         UserDefaults.standard.set(recents, forKey: Self.recentsKey)
+        updateWidgets()
 
         guard let presenter = Self.topViewController() else { return }
         let config = StreamConfigurationBuilder.configuration(for: app, screen: presenter.view.window?.windowScene?.screen)
