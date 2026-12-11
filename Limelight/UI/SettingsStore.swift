@@ -128,6 +128,18 @@ final class SettingsStore {
         set { update { UserDefaults.standard.set(newValue, forKey: "enableYUV444") } }
     }
 
+    /// Decodes with VideoToolbox and draws with Metal instead of the system video layer
+    var metalRenderer: Bool {
+        get { _ = revision; return UserDefaults.standard.bool(forKey: "metalRenderer") }
+        set { update { UserDefaults.standard.set(newValue, forKey: "metalRenderer") } }
+    }
+
+    /// MetalFX spatial upscaling when the screen is bigger than the stream. Metal renderer only.
+    var metalUpscaling: Bool {
+        get { _ = revision; return UserDefaults.standard.bool(forKey: "metalUpscaling") }
+        set { update { UserDefaults.standard.set(newValue, forKey: "metalUpscaling") } }
+    }
+
     var statsOverlay: Bool {
         get { _ = revision; return settings.statsOverlay }
         set { update { settings.statsOverlay = newValue } }

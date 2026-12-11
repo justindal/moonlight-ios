@@ -41,10 +41,23 @@ struct SettingsView: View {
                     Toggle(isOn: $store.fullChroma) {
                         SettingsLabel("4:4:4 Color", systemImage: "paintpalette")
                     }
+                    Picker(selection: $store.metalRenderer) {
+                        Text("System").tag(false)
+                        Text("Metal").tag(true)
+                    } label: {
+                        SettingsLabel("Renderer", systemImage: "cpu")
+                    }
+                    #if os(iOS)
+                    if store.metalRenderer {
+                        Toggle(isOn: $store.metalUpscaling) {
+                            SettingsLabel("MetalFX Upscaling", systemImage: "arrow.up.backward.and.arrow.down.forward")
+                        }
+                    }
+                    #endif
                 } header: {
                     Text("Display")
                 } footer: {
-                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. It's experimental.")
+                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental.")
                 }
 
                 Section("App") {

@@ -239,7 +239,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     for (CALayer* layer in self.layer.sublayers) {
-        if ([layer isKindOfClass:[AVSampleBufferDisplayLayer class]]) {
+        if ([layer isKindOfClass:[AVSampleBufferDisplayLayer class]] || [layer isKindOfClass:[CAMetalLayer class]]) {
             layer.bounds = CGRectMake(0, 0, videoSize.width, videoSize.height);
             layer.position = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
         }

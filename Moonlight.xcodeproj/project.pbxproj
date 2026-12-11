@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4872B96F187783C02 /* MetalVideoPresenter.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D495179F10841318F1 /* MetalVideoPresenter.m */; };
+		A1B2C3D4B226E222C15D0888 /* MetalVideoPresenter.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D495179F10841318F1 /* MetalVideoPresenter.m */; };
 		A1B2C3D43833A829BB9103B5 /* PassthroughTouchHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D48CA2CF573438A676 /* PassthroughTouchHandler.m */; };
 		A1B2C3D4C0B802B79C14E9FE /* Tips.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D45719D9F5C1236CBD /* Tips.swift */; };
 		A1B2C3D4FD2E5315A52FC185 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000200 /* Theme.swift */; };
@@ -247,6 +249,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D495179F10841318F1 /* MetalVideoPresenter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MetalVideoPresenter.m; sourceTree = "<group>"; };
+		A1B2C3D408D4754AFD42F0A3 /* MetalVideoPresenter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MetalVideoPresenter.h; sourceTree = "<group>"; };
 		A1B2C3D48CA2CF573438A676 /* PassthroughTouchHandler.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PassthroughTouchHandler.m; sourceTree = "<group>"; };
 		A1B2C3D42881A6F28C5C8A26 /* PassthroughTouchHandler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PassthroughTouchHandler.h; sourceTree = "<group>"; };
 		A1B2C3D43529C509FE1E868A /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
@@ -688,6 +692,8 @@
 		FB89461519F646E200339C8A /* Stream */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D495179F10841318F1 /* MetalVideoPresenter.m */,
+				A1B2C3D408D4754AFD42F0A3 /* MetalVideoPresenter.h */,
 				A1B2C3D4C378BCAFEAAD8691 /* StreamOverlay.h */,
 				A1B2C3D45253D809FBE2F156 /* StreamConfigurationBuilder.m */,
 				A1B2C3D40078D66A2FDC7FB2 /* StreamConfigurationBuilder.h */,
@@ -1043,6 +1049,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4872B96F187783C02 /* MetalVideoPresenter.m in Sources */,
 				A1B2C3D4C0B802B79C14E9FE /* Tips.swift in Sources */,
 				A1B2C3D4FD2E5315A52FC185 /* Theme.swift in Sources */,
 				A1B2C3D4AFD1D7D1813ABFA8 /* StreamSession.swift in Sources */,
@@ -1110,6 +1117,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4B226E222C15D0888 /* MetalVideoPresenter.m in Sources */,
 				A1B2C3D43833A829BB9103B5 /* PassthroughTouchHandler.m in Sources */,
 				A1B2C3D47F355ABC7F932C1E /* WidgetSnapshot.swift in Sources */,
 				A1B2C3D45DF71DF4E225E886 /* Intents.swift in Sources */,

@@ -8,6 +8,7 @@
 
 #import "VideoDecoderRenderer.h"
 #import "StreamView.h"
+#import "MetalVideoPresenter.h"
 
 #if !__has_include(<libavcodec/avcodec.h>)
 #error "Missing dependencies. Please run 'python3 setup-deps.py' to fetch prebuilt libraries."
@@ -28,6 +29,8 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
     float _streamAspectRatio;
     
     AVSampleBufferDisplayLayer* displayLayer;
+    // Set when the Metal renderer is on. It replaces the display layer.
+    MetalVideoPresenter* metalPresenter;
     AVSampleBufferVideoRenderer* videoRenderer;
     int videoFormat;
     int frameRate;
@@ -46,6 +49,11 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
 
 - (void)reinitializeDisplayLayer
 {
+    if (metalPresenter != nil) {
+        // The Metal layer stays for the whole stream
+        return;
+    }
+    
     CALayer *oldLayer = displayLayer;
     
     displayLayer = [[AVSampleBufferDisplayLayer alloc] init];
@@ -103,10 +111,36 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
 {
     self->videoFormat = videoFormat;
     self->frameRate = frameRate;
+    
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"metalRenderer"]) {
+        BOOL upscaling = [[NSUserDefaults standardUserDefaults] boolForKey:@"metalUpscaling"];
+        void (^attach)(void) = ^{
+            self->metalPresenter = [[MetalVideoPresenter alloc] initWithFrameRate:frameRate upscaling:upscaling];
+            if (self->metalPresenter != nil) {
+                Log(LOG_I, @"Using the Metal renderer%@", upscaling ? @" with MetalFX upscaling" : @"");
+                [self->displayLayer removeFromSuperlayer];
+                self->displayLayer = nil;
+                self->videoRenderer = nil;
+                [self->_view.layer addSublayer:self->metalPresenter.layer];
+                [self->_view setNeedsLayout];
+            }
+            else {
+                Log(LOG_W, @"Metal renderer unavailable, using the system renderer");
+            }
+        };
+        // Layers are only touched on the main thread
+        if ([NSThread isMainThread]) {
+            attach();
+        }
+        else {
+            dispatch_sync(dispatch_get_main_queue(), attach);
+        }
+    }
 }
 
 - (void)start
 {
+    [metalPresenter start];
     _renderThreadStopped = NO;
     _renderThread = [[NSThread alloc] initWithTarget:self selector:@selector(renderThreadMain) object:nil];
     _renderThread.name = @"Video Render";
@@ -176,6 +210,8 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     // frame is pulled after the connection tears down the frame queue
     [self performSelector:@selector(stopRenderThread) onThread:_renderThread withObject:nil waitUntilDone:YES];
     _renderThread = nil;
+    
+    [metalPresenter stop];
 }
 
 #define NALU_START_PREFIX_SIZE 3
@@ -561,7 +597,7 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     }
     
     // Check for previous decoder errors before doing anything
-    if (videoRenderer.status == AVQueuedSampleBufferRenderingStatusFailed || videoRenderer.requiresFlushToResumeDecoding) {
+    if (metalPresenter == nil && videoRenderer.status == AVQueuedSampleBufferRenderingStatusFailed || videoRenderer.requiresFlushToResumeDecoding) {
         Log(LOG_E, @"Video renderer needs reset: %@", videoRenderer.error);
         
         // Flushing resets the renderer's status and decoder state
@@ -639,11 +675,17 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     }
 
     // Enqueue the next frame
-    [videoRenderer enqueueSampleBuffer:sampleBuffer];
+    BOOL decoding = YES;
+    if (metalPresenter != nil) {
+        decoding = [metalPresenter decodeSampleBuffer:sampleBuffer];
+    }
+    else {
+        [videoRenderer enqueueSampleBuffer:sampleBuffer];
+    }
     
-    if (du->frameType == FRAME_TYPE_IDR) {
+    if (decoding && du->frameType == FRAME_TYPE_IDR) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            // Ensure the layer is visible now
+            // Ensure the layer is visible now. The Metal layer shows itself on its first frame.
             self->displayLayer.hidden = NO;
             
             // Tell our parent VC to hide the progress indicator
@@ -656,7 +698,7 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     CFRelease(frameBlockBuffer);
     CFRelease(sampleBuffer);
     
-    return DR_OK;
+    return decoding ? DR_OK : DR_NEED_IDR;
 }
 
 - (void)setHdrMode:(BOOL)enabled {
@@ -735,6 +777,9 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     
     // If the metadata changed, request an IDR frame to re-create the CMVideoFormatDescription
     if (metadataChanged) {
+        @synchronized (self) {
+            [metalPresenter setMasteringDisplayColorVolume:masteringDisplayColorVolume contentLightLevel:contentLightLevelInfo];
+        }
         LiRequestIdrFrame();
     }
 }
