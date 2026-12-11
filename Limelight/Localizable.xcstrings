@@ -1,0 +1,926 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    " / " : {
+      "shouldTranslate" : false
+    },
+    "%@" : {
+      "shouldTranslate" : false
+    },
+    "%@ Mbps" : {
+
+    },
+    "%@ megabits per second" : {
+
+    },
+    "%d fps" : {
+
+    },
+    "%lld connected" : {
+
+    },
+    "%lld games" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld game"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld games"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "4:4:4 Color" : {
+
+    },
+    "4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Super Resolution sharpens a low-resolution stream, like 720p on a slow connection, and works best below 1080p." : {
+
+    },
+    "4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Super Resolution sharpens a low-resolution stream, like 720p on a slow connection, and works best below 1080p. Picture in Picture needs the System renderer. With an external display, the video plays there and this screen keeps touch and controls." : {
+
+    },
+    "5.1 Surround" : {
+
+    },
+    "7.1 Surround" : {
+
+    },
+    "A" : {
+
+    },
+    "About Moonlight" : {
+
+    },
+    "Adapt to Heat and Battery" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add Manually" : {
+
+    },
+    "Add PC" : {
+
+    },
+    "Add a PC to see its games here." : {
+
+    },
+    "Address" : {
+
+    },
+    "Advanced" : {
+
+    },
+    "All PCs" : {
+
+    },
+    "Alt-F4" : {
+
+    },
+    "Alt-Tab" : {
+
+    },
+    "App" : {
+
+    },
+    "Applies to mice and trackpads." : {
+
+    },
+    "Applies to mice, trackpads and two-finger scrolling on the screen." : {
+
+    },
+    "Audio" : {
+
+    },
+    "Auto" : {
+
+    },
+    "Automatic" : {
+
+    },
+    "B" : {
+
+    },
+    "Bitrate" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Channels" : {
+
+    },
+    "Checking…" : {
+
+    },
+    "Circle" : {
+
+    },
+    "Citrix X1 Mouse Support" : {
+
+    },
+    "Close Menu" : {
+
+    },
+    "Codecs" : {
+
+    },
+    "Compact" : {
+
+    },
+    "Computers" : {
+
+    },
+    "Connecting to the PC…" : {
+
+    },
+    "Connection" : {
+
+    },
+    "Connection Interrupted" : {
+
+    },
+    "Contacting the PC" : {
+
+    },
+    "Continue" : {
+
+    },
+    "Controller Buttons" : {
+
+    },
+    "Controllers" : {
+
+    },
+    "Controls" : {
+
+    },
+    "Copy PIN" : {
+
+    },
+    "Could not connect to the PC." : {
+
+    },
+    "Couldn't Quit" : {
+
+    },
+    "Couldn't Start the Game" : {
+
+    },
+    "Couldn't reach the PC." : {
+
+    },
+    "Create" : {
+
+    },
+    "Cross" : {
+
+    },
+    "Ctrl-Alt-Delete" : {
+
+    },
+    "Custom" : {
+
+    },
+    "D-Pad Down" : {
+
+    },
+    "D-Pad Left" : {
+
+    },
+    "D-Pad Right" : {
+
+    },
+    "D-Pad Up" : {
+
+    },
+    "Default" : {
+
+    },
+    "Default (%@)" : {
+
+    },
+    "Default Profile" : {
+
+    },
+    "Default profile" : {
+
+    },
+    "Delete %@?" : {
+
+    },
+    "Delete Profile" : {
+
+    },
+    "Detailed" : {
+
+    },
+    "Different quality for Wi-Fi at home and on the go." : {
+
+    },
+    "Direct Touch" : {
+
+    },
+    "Disconnect" : {
+
+    },
+    "Dismiss" : {
+
+    },
+    "Display" : {
+
+    },
+    "Done" : {
+
+    },
+    "DualSense controllers also get adaptive triggers, the light bar and motion when a game uses them." : {
+
+    },
+    "Each PC streams with the default profile unless you pick another one for it." : {
+
+    },
+    "Each PC's Own Profile" : {
+
+    },
+    "Edit profiles in Settings." : {
+
+    },
+    "Enter this PIN on your PC" : {
+
+    },
+    "Esc" : {
+
+    },
+    "Every game from every PC, in one place." : {
+
+    },
+    "FPS" : {
+
+    },
+    "Fill" : {
+
+    },
+    "Filter" : {
+
+    },
+    "Find PCs on Your Network" : {
+
+    },
+    "Find your PC's address in Sunshine's web UI. Add a port after a colon if it isn't the default." : {
+
+    },
+    "Fit" : {
+
+    },
+    "For controllers with a Nintendo-style button layout." : {
+
+    },
+    "Frame Pacing" : {
+
+    },
+    "Frame Rate" : {
+
+    },
+    "Frames per Second" : {
+
+    },
+    "From 10 up to this screen's %lld Hz. Some PCs and games don't support every rate." : {
+
+    },
+    "Full" : {
+
+    },
+    "Game" : {
+
+    },
+    "Game on %@" : {
+
+    },
+    "Gamepad" : {
+
+    },
+    "Games" : {
+
+    },
+    "Games and PCs" : {
+
+    },
+    "Games show up once a PC is online and paired." : {
+
+    },
+    "Guide" : {
+
+    },
+    "HDR" : {
+
+    },
+    "HTTPS Port" : {
+
+    },
+    "Height" : {
+
+    },
+    "Hidden" : {
+
+    },
+    "Hide Game" : {
+
+    },
+    "Higher bitrates look sharper but need a faster network." : {
+
+    },
+    "Home" : {
+
+    },
+    "Host" : {
+
+    },
+    "IP Address or Hostname" : {
+
+    },
+    "IPv6" : {
+
+    },
+    "In Sunshine, open the web UI and go to PIN. With GeForce Experience, a prompt appears on the PC." : {
+
+    },
+    "Input" : {
+
+    },
+    "Keyboard" : {
+
+    },
+    "Keyboard & Mouse" : {
+
+    },
+    "L1" : {
+
+    },
+    "L3" : {
+
+    },
+    "LB" : {
+
+    },
+    "Left Stick" : {
+
+    },
+    "Lets the PC change the game's graphics settings to suit the stream." : {
+
+    },
+    "Library" : {
+
+    },
+    "Local" : {
+
+    },
+    "Looking for PCs…" : {
+
+    },
+    "MAC Address" : {
+
+    },
+    "Match Display" : {
+
+    },
+    "Mbps" : {
+
+    },
+    "Menu" : {
+
+    },
+    "Metal" : {
+
+    },
+    "MetalFX Upscaling" : {
+
+    },
+    "Moonlight finds PCs running Sunshine on your network. You can also add one by its address." : {
+
+    },
+    "Moonlight looks for PCs running Sunshine or GeForce Experience on your local network. You'll be asked to allow this next." : {
+
+    },
+    "More Options" : {
+
+    },
+    "Mouse" : {
+
+    },
+    "Multiple Controllers" : {
+
+    },
+    "Multitouch" : {
+
+    },
+    "Mute" : {
+
+    },
+    "Name" : {
+
+    },
+    "Network Test" : {
+
+    },
+    "New Profile" : {
+
+    },
+    "No Games Yet" : {
+
+    },
+    "No PCs Yet" : {
+
+    },
+    "None" : {
+
+    },
+    "None of Moonlight's test servers could be reached. Check your internet connection or try again later." : {
+
+    },
+    "Normal" : {
+
+    },
+    "Not Paired" : {
+
+    },
+    "Not Supported" : {
+
+    },
+    "Nothing" : {
+
+    },
+    "Now Playing" : {
+
+    },
+    "Off" : {
+
+    },
+    "Offline" : {
+
+    },
+    "On This Network" : {
+
+    },
+    "On-Screen Controls" : {
+
+    },
+    "Online" : {
+
+    },
+    "Open Game" : {
+
+    },
+    "Open the Stream Menu" : {
+
+    },
+    "Optimize Game Settings" : {
+
+    },
+    "Options" : {
+
+    },
+    "Or type its address" : {
+
+    },
+    "PC" : {
+
+    },
+    "PC Removed" : {
+
+    },
+    "PCs" : {
+
+    },
+    "PCs running Sunshine or GeForce Experience show up here." : {
+
+    },
+    "PCs that use this profile will switch to the default profile." : {
+
+    },
+    "PCs you haven't picked a profile for use the default profile." : {
+
+    },
+    "PIN %@" : {
+
+    },
+    "PS" : {
+
+    },
+    "Paddle 1" : {
+
+    },
+    "Paddle 2" : {
+
+    },
+    "Paddle 3" : {
+
+    },
+    "Paddle 4" : {
+
+    },
+    "Pair" : {
+
+    },
+    "Pair a PC" : {
+
+    },
+    "Pair with %@" : {
+
+    },
+    "Paired" : {
+
+    },
+    "Pairing Failed" : {
+
+    },
+    "Paste" : {
+
+    },
+    "Performance" : {
+
+    },
+    "Performance Stats" : {
+
+    },
+    "Pick what the PC gets when you press each button. Applies to every controller, from the next stream." : {
+
+    },
+    "Pick your PC. Moonlight then shows a PIN to enter in Sunshine's web UI." : {
+
+    },
+    "Picture in Picture" : {
+
+    },
+    "Play" : {
+
+    },
+    "Play ${game}" : {
+
+    },
+    "Play Audio on PC" : {
+
+    },
+    "Play Game" : {
+
+    },
+    "Play Game from Control Center" : {
+
+    },
+    "Play the games on your PC from this device, at home or away." : {
+
+    },
+    "Playing" : {
+
+    },
+    "Playing %@" : {
+
+    },
+    "Poor connection to the PC" : {
+
+    },
+    "Quit" : {
+
+    },
+    "Quit Game" : {
+
+    },
+    "R1" : {
+
+    },
+    "R3" : {
+
+    },
+    "RB" : {
+
+    },
+    "Recently Played" : {
+
+    },
+    "Recommended" : {
+
+    },
+    "Recommended: %@" : {
+
+    },
+    "Remap Buttons" : {
+
+    },
+    "Remote" : {
+
+    },
+    "Remove %@?" : {
+
+    },
+    "Remove PC" : {
+
+    },
+    "Renderer" : {
+
+    },
+    "Reset All Buttons" : {
+
+    },
+    "Resolution" : {
+
+    },
+    "Resume" : {
+
+    },
+    "Reverse Scrolling" : {
+
+    },
+    "Right Stick" : {
+
+    },
+    "Running" : {
+
+    },
+    "Same Button" : {
+
+    },
+    "Scroll Speed" : {
+
+    },
+    "Scrolling" : {
+
+    },
+    "Send System Shortcuts to the PC" : {
+
+    },
+    "Session" : {
+
+    },
+    "Set Stream Profile" : {
+
+    },
+    "Set Up Later" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Setup Guide" : {
+
+    },
+    "Share" : {
+
+    },
+    "Show Game" : {
+
+    },
+    "Show Hidden Games" : {
+
+    },
+    "Simple" : {
+
+    },
+    "Slow connection. Try a lower bitrate." : {
+
+    },
+    "Smoother video for a little more latency." : {
+
+    },
+    "Software" : {
+
+    },
+    "Sort By" : {
+
+    },
+    "Special Keys" : {
+
+    },
+    "Square" : {
+
+    },
+    "Start Playing" : {
+
+    },
+    "Start Screen" : {
+
+    },
+    "Stats" : {
+
+    },
+    "Stereo" : {
+
+    },
+    "Stream Menu" : {
+
+    },
+    "Stream Profile" : {
+
+    },
+    "Stream Profiles" : {
+
+    },
+    "Stream profiles" : {
+
+    },
+    "Streams a game from one of your PCs." : {
+
+    },
+    "Super Resolution" : {
+
+    },
+    "Supported" : {
+
+    },
+    "Swap A/B and X/Y Buttons" : {
+
+    },
+    "Swap Command and Control" : {
+
+    },
+    "Swapping makes Mac shortcuts like Command-C work on the PC." : {
+
+    },
+    "Swapping makes Mac shortcuts like Command-C work on the PC. System shortcuts like Command-Space and Command-H go to the PC instead of leaving the stream. Command-Tab and the Globe key always stay with iPadOS." : {
+
+    },
+    "Swipe from the left edge, press Ctrl-Alt-Shift-M, or hold Start, Select, L1 and R1 to open this menu. Ctrl-Alt-Shift-V pastes. In Gamepad Mouse, the left stick moves, the right stick scrolls, A clicks and B right-clicks. Three fingers opens the keyboard." : {
+
+    },
+    "Swipe in from the left edge, tap the handle at the top, or hold Start, Select, L1 and R1." : {
+
+    },
+    "System" : {
+
+    },
+    "Task Manager" : {
+
+    },
+    "Test Network" : {
+
+    },
+    "The PC didn't come online in time." : {
+
+    },
+    "The PC is offline. Wake it and try again." : {
+
+    },
+    "The PC won't switch to a custom resolution by itself; set it on the PC while in game. [Learn more](https://moonlight-stream.org/custom-resolution)" : {
+
+    },
+    "The game was started on another device, or the PC didn't respond. Quit it on the PC." : {
+
+    },
+    "This device can't play HDR video." : {
+
+    },
+    "This network doesn't appear to block Moonlight. If you still can't connect, check your PC's firewall." : {
+
+    },
+    "This network is blocking Moonlight. Streaming may not work while you're connected to it." : {
+
+    },
+    "This network seems to block Moonlight, so streaming may not work on it. Blocked ports:" : {
+
+    },
+    "Touch" : {
+
+    },
+    "Touch Mode" : {
+
+    },
+    "Touch and hold a game to quit or hide it." : {
+
+    },
+    "Touch, controller or keyboard" : {
+
+    },
+    "Touchpad" : {
+
+    },
+    "Trackpad" : {
+
+    },
+    "Triangle" : {
+
+    },
+    "Troubleshooting" : {
+
+    },
+    "Try Again" : {
+
+    },
+    "Use %lld fps" : {
+
+    },
+    "Use %lld×%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Use %1$lld×%2$lld"
+          }
+        }
+      }
+    },
+    "Use External Display" : {
+
+    },
+    "Use Recommended: %@ Mbps" : {
+
+    },
+    "Use a Citrix X1 Bluetooth mouse as a mouse on the PC." : {
+
+    },
+    "Use what you have, and open the stream menu any time." : {
+
+    },
+    "Used by %@" : {
+
+    },
+    "Used for every PC" : {
+
+    },
+    "Version" : {
+
+    },
+    "Video" : {
+
+    },
+    "Video Codec" : {
+
+    },
+    "View" : {
+
+    },
+    "Waiting for the PC…" : {
+
+    },
+    "Waiting for video" : {
+
+    },
+    "Wake" : {
+
+    },
+    "Wake PC" : {
+
+    },
+    "Wake on LAN isn't available for this PC." : {
+
+    },
+    "Website" : {
+
+    },
+    "Welcome to Moonlight" : {
+
+    },
+    "When a stream starts in Low Power Mode, it runs at 60 FPS. When the device is hot, the bitrate is lowered by a quarter." : {
+
+    },
+    "When off, every controller acts as player 1." : {
+
+    },
+    "While this Focus is on, every PC streams with the profile you pick." : {
+
+    },
+    "Width" : {
+
+    },
+    "Windows" : {
+
+    },
+    "X" : {
+
+    },
+    "Y" : {
+
+    },
+    "You'll need to pair with it again to stream." : {
+
+    },
+    "You're All Set" : {
+
+    },
+    "Your Focus is streaming every PC with %@. Edit profiles in Settings." : {
+
+    },
+    "Your games are in Library. Swipe from the left edge or tap the handle at the top while playing to open the stream menu." : {
+
+    },
+    "Your games will show up in a moment." : {
+
+    },
+    "Your whole library" : {
+
+    },
+    "on %@" : {
+
+    }
+  },
+  "version" : "1.0"
+}

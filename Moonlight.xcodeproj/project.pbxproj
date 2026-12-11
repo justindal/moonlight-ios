@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4E87FD75AD0CC7353 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4B256AE1BEDDFB472 /* Localizable.xcstrings */; };
+		A1B2C3D432DBD6D1234A1D7F /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4B256AE1BEDDFB472 /* Localizable.xcstrings */; };
 		A1B2C3D46E60B4AAD5759625 /* StreamActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F443845E030F8C0 /* StreamActivity.swift */; };
 		A1B2C3D4024062E812B9EFBB /* StreamActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F443845E030F8C0 /* StreamActivity.swift */; };
 		A1B2C3D480E399AD2798EA61 /* FocusFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D462003C7D9A62C3C6 /* FocusFilter.swift */; };
@@ -260,6 +262,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D4B256AE1BEDDFB472 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		A1B2C3D42F443845E030F8C0 /* StreamActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamActivity.swift; sourceTree = "<group>"; };
 		A1B2C3D462003C7D9A62C3C6 /* FocusFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusFilter.swift; sourceTree = "<group>"; };
 		A1B2C3D49E103B16889EBAFA /* GameIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameIntents.swift; sourceTree = "<group>"; };
@@ -648,6 +651,7 @@
 		FB290CFA19B2C406004C83CF /* Supporting Files */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D4B256AE1BEDDFB472 /* Localizable.xcstrings */,
 				FB290CFB19B2C406004C83CF /* Limelight-Info.plist */,
 				FB290CFC19B2C406004C83CF /* InfoPlist.strings */,
 				FB290CFF19B2C406004C83CF /* main.m */,
@@ -1045,6 +1049,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4E87FD75AD0CC7353 /* Localizable.xcstrings in Resources */,
 				693B3A9B218638CD00982F7B /* Settings.bundle in Resources */,
 				FB1A681E21328A1B00507771 /* Images.xcassets in Resources */,
 				FB1A67622132419A00507771 /* Assets.xcassets in Resources */,
@@ -1055,6 +1060,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D432DBD6D1234A1D7F /* Localizable.xcstrings in Resources */,
 				FB290CFE19B2C406004C83CF /* InfoPlist.strings in Resources */,
 				FB290D0919B2C406004C83CF /* Images.xcassets in Resources */,
 				FB89463819F6473800339C8A /* Launch Screen.xib in Resources */,
@@ -1519,9 +1525,11 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_INTERFACE_HEADER_NAME = "";
 				SWIFT_VERSION = 4.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1575,9 +1583,11 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				PROVISIONING_PROFILE = "";
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_INTERFACE_HEADER_NAME = "";
 				SWIFT_VERSION = 4.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

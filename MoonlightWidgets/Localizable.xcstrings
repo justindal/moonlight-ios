@@ -1,0 +1,60 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@" : {
+      "shouldTranslate" : false
+    },
+    "Choose a Game" : {
+
+    },
+    "Disconnect" : {
+
+    },
+    "Game" : {
+
+    },
+    "Jump back into the games you played last." : {
+
+    },
+    "Last Played" : {
+
+    },
+    "Moonlight" : {
+
+    },
+    "No Games Yet" : {
+
+    },
+    "Pair a PC in Moonlight" : {
+
+    },
+    "Pair a PC in Moonlight to see its games here." : {
+
+    },
+    "Play ${game}" : {
+
+    },
+    "Play %@" : {
+
+    },
+    "Play Game" : {
+
+    },
+    "Play Game from Control Center" : {
+
+    },
+    "Recent Games" : {
+
+    },
+    "Starts a game from one of your PCs." : {
+
+    },
+    "Streaming from %@" : {
+
+    },
+    "Streams a game from one of your PCs." : {
+
+    }
+  },
+  "version" : "1.0"
+}
