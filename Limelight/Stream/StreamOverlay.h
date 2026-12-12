@@ -78,8 +78,6 @@ typedef NS_ENUM(NSInteger, StreamProblemCause) {
 - (void)bitrateChanged:(int)kbps;
 - (void)hostClipboardCopied:(BOOL)copied;
 - (void)openMenu;
-// The stream went into or out of Picture in Picture
-- (void)pictureInPictureChanged:(BOOL)active NS_SWIFT_NAME(pictureInPictureChanged(_:));
 
 @end
 

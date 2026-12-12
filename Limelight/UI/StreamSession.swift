@@ -157,8 +157,11 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
     }
 
     func connectionStarted() {
+        // Also called after reconnecting
+        guard phase != .streaming else { return }
         phase = .streaming
         streamStart = .now
+        startActivity()
         if fillsScreen { actions?.setFillsScreen(true) }
         revealHandle()
     }
@@ -292,17 +295,36 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
     /// The stream the Live Activity's Disconnect button ends.
     static weak var current: StreamSession?
 
-    /// Shows the game on the Lock Screen and in the Dynamic Island while the stream is in Picture in Picture.
-    func pictureInPictureChanged(_ active: Bool) {
+    /// Shows the game on the Lock Screen and in the Dynamic Island while the app is away, such as in
+    /// Picture in Picture. ActivityKit only takes requests from the foreground, so it starts with the stream.
+    private func startActivity() {
         #if os(iOS)
-        if active {
-            Self.current = self
-            guard activity == nil, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-            let attributes = StreamActivityAttributes(gameName: info.gameName, pcName: info.hostName)
-            let state = StreamActivityAttributes.ContentState(startDate: streamStart)
-            activity = try? Activity.request(attributes: attributes, content: .init(state: state, staleDate: nil))
-        } else if let activity {
+        Self.current = self
+        guard activity == nil, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let attributes = StreamActivityAttributes(gameName: info.gameName, pcName: info.hostName)
+        let state = StreamActivityAttributes.ContentState(startDate: streamStart)
+        do {
+            activity = try Activity.request(attributes: attributes, content: .init(state: state, staleDate: nil))
+        } catch {
+            print("Live Activity request failed: \(error)")
+        }
+        #endif
+    }
+
+    /// Ends the Live Activity. Called when the stream goes away.
+    func streamEnded() {
+        #if os(iOS)
+        if let activity {
             self.activity = nil
+            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        }
+        #endif
+    }
+
+    /// Ends activities left from a stream the app didn't get to close, such as when it was killed in Picture in Picture.
+    static func endLeftoverActivities() {
+        #if os(iOS)
+        for activity in Activity<StreamActivityAttributes>.activities {
             Task { await activity.end(nil, dismissalPolicy: .immediate) }
         }
         #endif

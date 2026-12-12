@@ -21,6 +21,35 @@
 
 #include <Limelight.h>
 
+// Whether the hardware decoder takes HEVC 4:4:4. Plenty of devices decode HEVC but not its
+// range extensions, so try a decoder session on parameter sets from a tiny 8-bit 4:4:4 stream.
+static BOOL canDecodeHevc444(void) {
+    static BOOL supported;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        static const uint8_t vps[] = { 0x40, 0x01, 0x0c, 0x01, 0xff, 0xff, 0x04, 0x08, 0x00, 0x00, 0x03, 0x00, 0x9e, 0x08, 0x00, 0x00, 0x03, 0x00, 0x00, 0x1e, 0x95, 0x98, 0x09 };
+        static const uint8_t sps[] = { 0x42, 0x01, 0x01, 0x04, 0x08, 0x00, 0x00, 0x03, 0x00, 0x9e, 0x08, 0x00, 0x00, 0x03, 0x00, 0x00, 0x1e, 0x90, 0x04, 0x10, 0x20, 0xb2, 0xca, 0xcd, 0x24, 0x99, 0x5e, 0x02, 0xd0, 0x10, 0x00, 0x00, 0x03, 0x00, 0x10, 0x00, 0x00, 0x03, 0x01, 0x90, 0x80 };
+        static const uint8_t pps[] = { 0x44, 0x01, 0xc1, 0x72, 0x86, 0x0c, 0x42, 0x24 };
+        const uint8_t* sets[] = { vps, sps, pps };
+        const size_t sizes[] = { sizeof(vps), sizeof(sps), sizeof(pps) };
+
+        CMVideoFormatDescriptionRef format = NULL;
+        if (CMVideoFormatDescriptionCreateFromHEVCParameterSets(kCFAllocatorDefault, 3, sets, sizes, 4, NULL, &format) != noErr) {
+            return;
+        }
+        NSDictionary* spec = @{ (id)kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder: @YES };
+        VTDecompressionSessionRef session = NULL;
+        supported = VTDecompressionSessionCreate(kCFAllocatorDefault, format, (__bridge CFDictionaryRef)spec, NULL, NULL, &session) == noErr;
+        if (session != NULL) {
+            VTDecompressionSessionInvalidate(session);
+            CFRelease(session);
+        }
+        CFRelease(format);
+        Log(LOG_I, @"HEVC 4:4:4 hardware decode %@", supported ? @"supported" : @"unsupported");
+    });
+    return supported;
+}
+
 @implementation StreamConfigurationBuilder
 
 + (StreamConfiguration*) configurationForApp:(TemporaryApp*)app screen:(UIScreen*)screen {
@@ -131,8 +160,9 @@
         }
     }
     
-    // 4:4:4 HEVC if the user turned it on. The host only picks it if it can encode it.
-    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"enableYUV444"] && (config.supportedVideoFormats & VIDEO_FORMAT_H265)) {
+    // 4:4:4 HEVC if the user turned it on and this device decodes it. The host only picks it if it can encode it.
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"enableYUV444"] && (config.supportedVideoFormats & VIDEO_FORMAT_H265) &&
+        canDecodeHevc444()) {
         config.supportedVideoFormats |= VIDEO_FORMAT_H265_REXT8_444;
         if (config.supportedVideoFormats & VIDEO_FORMAT_H265_MAIN10) {
             config.supportedVideoFormats |= VIDEO_FORMAT_H265_REXT10_444;

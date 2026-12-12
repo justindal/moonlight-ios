@@ -54,6 +54,9 @@ final class SettingsStore {
     private var revision = 0
 
     init() {
+        // The settings row and its first profile are only saved once the unique ID exists,
+        // so make it first. Then this store finds both instead of inserting its own.
+        _ = IdManager.getUniqueId()
         DataManager().ensureStreamProfiles()
 
         let appDelegate = UIApplication.shared.delegate as! AppDelegate
@@ -71,6 +74,10 @@ final class SettingsStore {
     }
 
     private func reload() {
+        // Pick up values other contexts saved, such as a stream's own reads and writes
+        if !context.hasChanges {
+            context.refreshAllObjects()
+        }
         let profileRequest = NSFetchRequest<StreamProfile>(entityName: "StreamProfile")
         profileRequest.sortDescriptors = [NSSortDescriptor(key: "sortOrder", ascending: true)]
         profiles = (try? context.fetch(profileRequest)) ?? []

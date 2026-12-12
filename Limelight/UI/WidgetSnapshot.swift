@@ -41,17 +41,30 @@ struct WidgetSnapshot: Codable {
         return containerURL?.appendingPathComponent(file)
     }
 
-    /// moonlight://play?game=<host uuid>/<app id>
+    /// A secret only the app and its widgets share, so a link from a web page or another app
+    /// can't start a stream.
+    private static var linkKey: String {
+        let defaults = UserDefaults(suiteName: appGroup) ?? .standard
+        if let key = defaults.string(forKey: "linkKey") { return key }
+        let key = UUID().uuidString
+        defaults.set(key, forKey: "linkKey")
+        return key
+    }
+
+    /// moonlight://play?game=<host uuid>/<app id>&key=<link key>
     static func playURL(gameID: String) -> URL {
         var components = URLComponents()
         components.scheme = urlScheme
         components.host = "play"
-        components.queryItems = [URLQueryItem(name: "game", value: gameID)]
+        components.queryItems = [URLQueryItem(name: "game", value: gameID), URLQueryItem(name: "key", value: linkKey)]
         return components.url!
     }
 
+    /// The game in a link the app's own widgets made, or nil.
     static func gameID(from url: URL) -> String? {
-        guard url.scheme == urlScheme, url.host == "play" else { return nil }
-        return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "game" }?.value
+        guard url.scheme == urlScheme, url.host == "play",
+              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+              items.first(where: { $0.name == "key" })?.value == linkKey else { return nil }
+        return items.first { $0.name == "game" }?.value
     }
 }

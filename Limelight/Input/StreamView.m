@@ -24,6 +24,8 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 
 @implementation StreamView {
     OnScreenControls* onScreenControls;
+    // A shortcut's key, whose release stays off the PC
+    NSInteger suppressedKeyCode;
     
     KeyboardInputField* keyInputField;
     BOOL isInputingText;
@@ -251,22 +253,34 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         return NO;
     }
     
+    SEL action;
     switch (key.keyCode) {
         case UIKeyboardHIDUsageKeyboardM:
-            if ([interactionDelegate respondsToSelector:@selector(streamMenuShortcutPressed)]) {
-                [interactionDelegate streamMenuShortcutPressed];
-                return YES;
-            }
-            return NO;
+            action = @selector(streamMenuShortcutPressed);
+            break;
         case UIKeyboardHIDUsageKeyboardV:
-            if ([interactionDelegate respondsToSelector:@selector(pasteShortcutPressed)]) {
-                [interactionDelegate pasteShortcutPressed];
-                return YES;
-            }
-            return NO;
+            action = @selector(pasteShortcutPressed);
+            break;
         default:
             return NO;
     }
+    if (![interactionDelegate respondsToSelector:action]) {
+        return NO;
+    }
+
+    // The modifiers already went to the PC as they were pressed. Let go of them there, since their
+    // releases may never reach this view once the menu takes focus, and a paste needs them up.
+    for (NSNumber* modifier in @[@0xA0, @0xA1, @0xA2, @0xA3, @0xA4, @0xA5]) {
+        LiSendKeyboardEvent(0x8000 | modifier.shortValue, KEY_ACTION_UP, 0);
+    }
+    // The PC never saw this key go down, so don't send its release either
+    suppressedKeyCode = key.keyCode;
+
+    #pragma clang diagnostic push
+    #pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+    [interactionDelegate performSelector:action];
+    #pragma clang diagnostic pop
+    return YES;
 }
 
 - (OnScreenControlsLevel) getCurrentOscState {
@@ -697,6 +711,12 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     
     if (@available(iOS 13.4, tvOS 13.4, *)) {
         for (UIPress* press in presses) {
+            if (press.key != nil && press.key.keyCode == suppressedKeyCode) {
+                suppressedKeyCode = 0;
+                handled = YES;
+                continue;
+            }
+
             // For now, we'll treated it as handled if we handle at least one of the
             // UIPress events inside the set.
             if ([KeyboardSupport sendKeyEventForPress:press down:NO]) {

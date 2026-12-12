@@ -496,6 +496,17 @@
         _inactivityTimer = nil;
         return;
     }
+    if (_pipController.isPictureInPicturePossible && _pipController.canStartPictureInPictureAutomaticallyFromInline) {
+        // Automatic Picture in Picture can start just after this, so give it a moment
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (!self->_pipActive && !self->_leaving &&
+                [UIApplication sharedApplication].applicationState == UIApplicationStateBackground) {
+                Log(LOG_I, @"Terminating stream for backgrounding");
+                [self returnToMainFrame];
+            }
+        });
+        return;
+    }
 #endif
     
     Log(LOG_I, @"Terminating stream immediately for backgrounding");
@@ -1116,7 +1127,6 @@
         [_pipController stopPictureInPicture];
     }
     if (_pipActive) {
-        [self.overlay pictureInPictureChanged:NO];
     }
     _pipController.delegate = nil;
     _pipController = nil;
@@ -1129,13 +1139,11 @@
     [_inactivityTimer invalidate];
     _inactivityTimer = nil;
     _controllerSupport.inputPaused = YES;
-    [self.overlay pictureInPictureChanged:YES];
 }
 
 - (void)pictureInPictureControllerDidStopPictureInPicture:(AVPictureInPictureController *)controller {
     _pipActive = NO;
     _controllerSupport.inputPaused = _menuPausedInput;
-    [self.overlay pictureInPictureChanged:NO];
     if ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground) {
         // Closed from another app, so end the stream like leaving the app would
         Log(LOG_I, @"Picture in Picture closed in the background, ending the stream");
@@ -1146,7 +1154,9 @@
 - (void)pictureInPictureController:(AVPictureInPictureController *)controller failedToStartPictureInPictureWithError:(NSError *)error {
     Log(LOG_W, @"Picture in Picture failed: %@", error);
     _pipActive = NO;
-    [self.overlay pictureInPictureChanged:NO];
+    if ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground) {
+        [self returnToMainFrame];
+    }
 }
 
 - (void)pictureInPictureController:(AVPictureInPictureController *)controller restoreUserInterfaceForPictureInPictureStopWithCompletionHandler:(void (^)(BOOL))completionHandler {

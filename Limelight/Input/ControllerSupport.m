@@ -54,6 +54,8 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
     // Controller mouse mode
     NSTimer* _mouseModeTimer;
     int _mouseModeButtons;
+    // With several pads, the one last used drives the mouse, so an idle one can't cancel it
+    __weak Controller* _mouseModeDriver;
     int16_t _mouseStickX, _mouseStickY, _scrollStickX, _scrollStickY;
     float _mouseRemainderX, _mouseRemainderY, _scrollRemainder;
 }
@@ -487,7 +489,15 @@ static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type
             }
             
             if (_mouseMode) {
-                [self updateMouseModeWithButtons:buttonFlags leftX:leftStickX leftY:leftStickY rightX:rightStickX rightY:rightStickY];
+                const int16_t idle = 4915; // The mouse's dead zone
+                BOOL active = buttonFlags != 0 || abs(leftStickX) > idle || abs(leftStickY) > idle ||
+                              abs(rightStickX) > idle || abs(rightStickY) > idle;
+                if (active) {
+                    _mouseModeDriver = controller;
+                }
+                if (_mouseModeDriver == nil || _mouseModeDriver == controller) {
+                    [self updateMouseModeWithButtons:buttonFlags leftX:leftStickX leftY:leftStickY rightX:rightStickX rightY:rightStickY];
+                }
                 // The game sees an idle gamepad while it drives the mouse
                 buttonFlags = 0;
                 leftTrigger = rightTrigger = 0;
@@ -1364,6 +1374,21 @@ static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type
     return self;
 }
 
+-(void) setInputPaused:(BOOL)inputPaused
+{
+    if (_inputPaused == inputPaused) {
+        return;
+    }
+    _inputPaused = inputPaused;
+    if (inputPaused) {
+        // Don't wait for the next controller event to let go of what's held
+        for (Controller* controller in [_controllers allValues]) {
+            [self updateFinished:controller];
+        }
+        [self releaseMouseModeButtons];
+    }
+}
+
 #pragma mark - Controller mouse mode
 
 -(void) setMouseMode:(BOOL)mouseMode
@@ -1376,6 +1401,7 @@ static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type
     [_mouseModeTimer invalidate];
     _mouseModeTimer = nil;
     [self releaseMouseModeButtons];
+    _mouseModeDriver = nil;
     _mouseStickX = _mouseStickY = _scrollStickX = _scrollStickY = 0;
     _mouseRemainderX = _mouseRemainderY = _scrollRemainder = 0;
     

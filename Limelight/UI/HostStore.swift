@@ -116,6 +116,7 @@ final class HostStore: NSObject {
 
     override init() {
         super.init()
+        StreamSession.endLeftoverActivities()
 
         CryptoManager.generateKeyPairUsingSSL()
         _ = IdManager.getUniqueId()
@@ -792,6 +793,7 @@ final class HostStore: NSObject {
         }
 
         let stream = StreamConfigurationBuilder.streamViewController(with: config, overlay: session) { [weak self] in
+            session.streamEnded()
             guard let self else { return }
             session.report.save(hostID: game.hostID)
             self.lastStreamEnded = .now

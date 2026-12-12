@@ -21,8 +21,9 @@
 
 @interface ControllerSupport : NSObject
 
-// Sends released buttons and centered sticks instead of the real state, while the stream menu is open
-@property (atomic) BOOL inputPaused;
+// Sends released buttons and centered sticks instead of the real state, while the stream menu is open.
+// Pausing releases whatever is held right away.
+@property (nonatomic) BOOL inputPaused;
 
 // Uses the gamepad as a mouse: left stick moves, right stick scrolls, A clicks, B right-clicks
 @property (nonatomic) BOOL mouseMode;

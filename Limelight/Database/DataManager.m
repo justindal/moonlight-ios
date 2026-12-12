@@ -188,6 +188,9 @@
         profile.playAudioOnPC = settings.playAudioOnPC;
         profile.enableHdr = settings.enableHdr;
         profile.optimizeGames = settings.optimizeGames;
+#if TARGET_OS_TV
+        [self carryOverTVSettingsAppValues:profile];
+#endif
     }
     
     settings.defaultProfile = profile;
@@ -199,6 +202,29 @@
     
     return profile;
 }
+
+#if TARGET_OS_TV
+// Apple TV used to keep stream settings in the Settings app. Bring over any the user changed there.
+- (void) carryOverTVSettingsAppValues:(StreamProfile*)profile {
+    NSDictionary* saved = [[NSUserDefaults standardUserDefaults] persistentDomainForName:[[NSBundle mainBundle] bundleIdentifier]];
+    if (saved[@"bitrate"]) profile.bitrate = [saved[@"bitrate"] intValue];
+    if (saved[@"framerate"]) profile.framerate = [saved[@"framerate"] intValue];
+    if (saved[@"audioConfig"]) profile.audioConfig = [saved[@"audioConfig"] intValue];
+    if (saved[@"preferredCodec"]) profile.preferredCodec = [saved[@"preferredCodec"] intValue];
+    if (saved[@"useFramePacing"]) profile.useFramePacing = [saved[@"useFramePacing"] intValue] != 0;
+    if (saved[@"audioOnPC"]) profile.playAudioOnPC = [saved[@"audioOnPC"] boolValue];
+    if (saved[@"enableHdr"]) profile.enableHdr = [saved[@"enableHdr"] boolValue];
+    if (saved[@"optimizeGames"]) profile.optimizeGames = [saved[@"optimizeGames"] boolValue];
+    if (saved[@"streamResolution"]) {
+        static const int sizes[][2] = { {1280, 720}, {1920, 1080}, {3840, 2160}, {2560, 1440} };
+        int index = [saved[@"streamResolution"] intValue];
+        if (index >= 0 && index < 4) {
+            profile.width = sizes[index][0];
+            profile.height = sizes[index][1];
+        }
+    }
+}
+#endif
 
 - (Settings*) retrieveSettings {
     NSArray* fetchedRecords = [self fetchRecords:@"Settings"];
