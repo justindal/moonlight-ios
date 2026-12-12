@@ -284,6 +284,16 @@ private struct ControllerFocusable: ViewModifier {
 }
 
 extension View {
+    /// Since iOS 26 a controller also arrives as UIKit presses, which would move SwiftUI's own focus
+    /// alongside the navigator. Send it only to the Game Controller framework, which the navigator reads.
+    func controllerInputGoesToNavigator() -> some View {
+        #if os(iOS)
+        handlesGameControllerEvents(matching: .gamepad)
+        #else
+        self
+        #endif
+    }
+
     /// Makes this reachable with a controller's D-pad on iPhone and iPad. Apple TV has its own focus.
     func controllerFocusable(id: String, action: @escaping () -> Void, secondaryAction: (() -> Void)? = nil) -> some View {
         modifier(ControllerFocusable(id: id, action: action, secondaryAction: secondaryAction))

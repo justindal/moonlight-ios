@@ -90,6 +90,7 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .controllerInputGoesToNavigator()
         .tint(.moonlightAccent)
         .environment(hosts)
         .environment(settings)
