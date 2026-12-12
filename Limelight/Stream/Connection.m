@@ -52,12 +52,14 @@ static int audioFrameSize;
 static SpatialAudioRenderer* spatialRenderer;
 
 // A small cushion of audio kept queued ahead of the speaker. It grows when packets arrive late
-// and the audio runs dry, and shrinks again once the network is calm.
-static const double kCushionMinMs = 10;
-static const double kCushionStartMs = 20;
-static const double kCushionMaxMs = 80;
+// and the audio runs dry, and shrinks again once the network is calm. It never goes below what
+// the output takes at a time plus a margin: the output empties the queue in steps of its I/O
+// buffer, so a smaller cushion runs dry on every step even with perfect packet timing.
+static const double kCushionMinMs = 20;
+static const double kCushionMarginMs = 10;
+static const double kCushionMaxMs = 120;
 static const double kCushionStepMs = 10;
-static const double kCushionCalmMs = 10000;
+static const double kCushionCalmMs = 30000;
 // How far over the target the queue may run before frames are skipped
 static const double kCushionSlackMs = 15;
 static const double kCushionFarOverMs = 60;
@@ -67,9 +69,50 @@ static struct {
     double lastShrinkMs;
     double aboveSinceMs;
     double lastSkipMs;
+    double floorMs;
     BOOL primed;
     BOOL fadeNext;
 } cushion;
+
+// What the audio did over the last few seconds, logged so a hitch can be told apart:
+// long gaps between packets mean the network or the PC; a dry queue with short gaps means playback
+static const double kAudioStatsIntervalMs = 10000;
+static struct {
+    double windowStartMs;
+    double lastArrivalMs;
+    double longestGapMs;
+    double queuedSumMs;
+    double queuedMinMs;
+    int packets;
+    int lateGaps;
+    int underruns;
+    int skipped;
+    int dropped;
+} audioStats;
+
+static void resetAudioStats(double now)
+{
+    double lastArrival = audioStats.lastArrivalMs;
+    memset(&audioStats, 0, sizeof(audioStats));
+    audioStats.windowStartMs = now;
+    audioStats.lastArrivalMs = lastArrival;
+    audioStats.queuedMinMs = -1;
+}
+
+static void logAudioStats(double now, double frameMs)
+{
+    if (now - audioStats.windowStartMs < kAudioStatsIntervalMs) {
+        return;
+    }
+    if (audioStats.packets > 0) {
+        Log(LOG_I, @"Audio %.0f s: %d packets, longest gap %.0f ms, %d gaps over %.0f ms, queue min %.0f avg %.0f ms, target %.0f ms, %d ran dry, %d skipped, %d dropped",
+            (now - audioStats.windowStartMs) / 1000, audioStats.packets, audioStats.longestGapMs,
+            audioStats.lateGaps, frameMs * 4, MAX(audioStats.queuedMinMs, 0),
+            audioStats.queuedSumMs / audioStats.packets, cushion.targetMs,
+            audioStats.underruns, audioStats.skipped, audioStats.dropped);
+    }
+    resetAudioStats(now);
+}
 
 static VideoDecoderRenderer* renderer;
 
@@ -266,7 +309,7 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
         
     audioConfig = *opusConfig;
     memset(&cushion, 0, sizeof(cushion));
-    cushion.targetMs = kCushionStartMs;
+    memset(&audioStats, 0, sizeof(audioStats));
 
     // Let the system spatialize 5.1 and 7.1 on headphones. Nothing opens an SDL device on this
     // path, so the session has to be set up and turned on here, or the renderer plays into silence.
@@ -286,6 +329,17 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
         ArCleanup();
         return -1;
     }
+
+    // Ask for a short I/O buffer, so the output takes audio in small steps and a small cushion holds.
+    // The session may give a longer one, which sets the cushion's floor.
+    AVAudioSession* audioSession = [AVAudioSession sharedInstance];
+    [audioSession setPreferredIOBufferDuration:0.005 error:nil];
+    double ioBufferMs = audioSession.IOBufferDuration * 1000;
+    cushion.floorMs = MAX(kCushionMinMs, ioBufferMs + kCushionMarginMs);
+    cushion.targetMs = cushion.floorMs + kCushionStepMs;
+    Log(LOG_I, @"Audio: %d Hz, %d channels, %.1f ms packets, output takes %.1f ms at a time, keeping %.0f ms queued",
+        opusConfig->sampleRate, opusConfig->channelCount, opusConfig->samplesPerFrame * 1000.0 / opusConfig->sampleRate,
+        ioBufferMs, cushion.targetMs);
     
     audioFrameSize = opusConfig->samplesPerFrame * sizeof(short) * opusConfig->channelCount;
     audioBuffer = SDL_malloc(audioFrameSize);
@@ -424,7 +478,20 @@ void ArDecodeAndPlaySample(char* sampleData, int sampleLength)
 {
     // Only when something upstream is badly stuck. Normally every packet is decoded,
     // so the decoder's state stays continuous and packet loss concealment works.
+    double now = nowMs();
+    if (audioStats.windowStartMs == 0) {
+        resetAudioStats(now);
+    }
+    double gapMs = audioStats.lastArrivalMs > 0 ? now - audioStats.lastArrivalMs : 0;
+    audioStats.lastArrivalMs = now;
+    audioStats.packets++;
+    audioStats.longestGapMs = MAX(audioStats.longestGapMs, gapMs);
+    if (gapMs > audioConfig.samplesPerFrame * 4000.0 / audioConfig.sampleRate) {
+        audioStats.lateGaps++;
+    }
+
     if (LiGetPendingAudioDuration() > 200) {
+        audioStats.dropped++;
         return;
     }
 
@@ -444,16 +511,19 @@ void ArDecodeAndPlaySample(char* sampleData, int sampleLength)
         cushion.primed = NO;
     }
 
-    double now = nowMs();
     double frameMs = decodeLen * 1000.0 / audioConfig.sampleRate;
     double queued = queuedAudioMs();
+    audioStats.queuedSumMs += queued;
+    audioStats.queuedMinMs = audioStats.queuedMinMs < 0 ? queued : MIN(audioStats.queuedMinMs, queued);
+    logAudioStats(now, frameMs);
 
     if (!cushion.primed || queued <= 0) {
         // Ran dry, or just starting: rebuild the cushion with silence, and grow it if this keeps happening
         if (cushion.primed) {
             cushion.targetMs = MIN(cushion.targetMs + kCushionStepMs, kCushionMaxMs);
             cushion.lastUnderrunMs = now;
-            Log(LOG_I, @"Audio ran dry; keeping %.0f ms queued", cushion.targetMs);
+            audioStats.underruns++;
+            Log(LOG_I, @"Audio ran dry after a %.0f ms gap between packets; keeping %.0f ms queued", gapMs, cushion.targetMs);
         }
         cushion.primed = YES;
         cushion.lastShrinkMs = now;
@@ -465,9 +535,9 @@ void ArDecodeAndPlaySample(char* sampleData, int sampleLength)
     }
 
     // After a calm stretch, give back some latency
-    if (cushion.targetMs > kCushionMinMs &&
+    if (cushion.targetMs > cushion.floorMs &&
         now - cushion.lastUnderrunMs > kCushionCalmMs && now - cushion.lastShrinkMs > kCushionCalmMs) {
-        cushion.targetMs = MAX(cushion.targetMs - kCushionStepMs / 2, kCushionMinMs);
+        cushion.targetMs = MAX(cushion.targetMs - kCushionStepMs / 2, cushion.floorMs);
         cushion.lastShrinkMs = now;
     }
 
@@ -482,6 +552,7 @@ void ArDecodeAndPlaySample(char* sampleData, int sampleLength)
         if (farOver || overForAWhile) {
             cushion.lastSkipMs = now;
             cushion.fadeNext = YES;
+            audioStats.skipped++;
             return;
         }
     }
