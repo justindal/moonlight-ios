@@ -152,6 +152,38 @@ final class SettingsStore {
     }
 
     /// Asks the PC for full color resolution. Kept on the device, not in a profile.
+    enum VirtualDisplay: Int, CaseIterable, Identifiable {
+        case pcDefault = 0, on = 1, off = 2
+
+        var id: Int { rawValue }
+
+        var title: String {
+            switch self {
+            case .pcDefault: String(localized: "PC Default")
+            case .on: String(localized: "On")
+            case .off: String(localized: "Off")
+            }
+        }
+    }
+
+    /// Whether Apollo and Vibeshine stream from a virtual display made for this device.
+    var virtualDisplay: VirtualDisplay {
+        get { _ = revision; return VirtualDisplay(rawValue: UserDefaults.standard.integer(forKey: "virtualDisplay")) ?? .pcDefault }
+        set { update { UserDefaults.standard.set(newValue.rawValue, forKey: "virtualDisplay") } }
+    }
+
+    static let renderScales = [50, 75, 100, 125, 150, 200]
+
+    /// The resolution Apollo and Vibeshine render at, as a percentage of the stream's
+    var renderScale: Int {
+        get {
+            _ = revision
+            let scale = UserDefaults.standard.integer(forKey: "renderScale")
+            return scale > 0 ? scale : 100
+        }
+        set { update { UserDefaults.standard.set(newValue, forKey: "renderScale") } }
+    }
+
     var fullChroma: Bool {
         get { _ = revision; return UserDefaults.standard.bool(forKey: "enableYUV444") }
         set { update { UserDefaults.standard.set(newValue, forKey: "enableYUV444") } }

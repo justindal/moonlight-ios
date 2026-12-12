@@ -94,6 +94,9 @@
         }
       }
     },
+    "%lld%%" : {
+
+    },
     "+%lld" : {
 
     },
@@ -158,6 +161,9 @@
 
     },
     "Always Use for This Game" : {
+
+    },
+    "Apollo and Vibeshine can make a virtual display on the PC at your stream's resolution, so with Match Display the picture fits this screen without black bars. Render scale draws the game larger or smaller than the stream, sharpening it or saving the PC work. Other PCs ignore both." : {
 
     },
     "App" : {
@@ -635,6 +641,9 @@
     "Offline" : {
 
     },
+    "On" : {
+
+    },
     "On This Network" : {
 
     },
@@ -671,7 +680,16 @@
     "PC" : {
 
     },
+    "PC Default" : {
+
+    },
+    "PC Display" : {
+
+    },
     "PC Removed" : {
+
+    },
+    "PC Render Scale" : {
 
     },
     "PCs" : {
@@ -1127,6 +1145,9 @@
 
     },
     "View" : {
+
+    },
+    "Virtual Display" : {
 
     },
     "Waiting for the PC…" : {

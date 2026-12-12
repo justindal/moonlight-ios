@@ -309,6 +309,13 @@
                            config.gamepadMask, config.gamepadMask,
                            !config.multiController ? 1 : 0,
                            LiGetLaunchUrlQueryParameters()];
+    // Hosts without virtual displays ignore these
+    if (config.virtualDisplay != 0) {
+        urlString = [urlString stringByAppendingFormat:@"&virtualDisplay=%d", config.virtualDisplay == 1 ? 1 : 0];
+    }
+    if (config.renderScale != 100) {
+        urlString = [urlString stringByAppendingFormat:@"&scaleFactor=%d", config.renderScale];
+    }
     Log(LOG_I, @"Requesting: %@", urlString);
     // This blocks while the app is launching
     return [self createRequestFromString:urlString timeout:LONG_TIMEOUT_SEC];

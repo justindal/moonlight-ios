@@ -30,6 +30,10 @@
 @property int supportedVideoFormats;
 @property BOOL multiController;
 @property BOOL useFramePacing;
+// Apollo and Vibeshine: 0 leaves it to the PC, 1 asks for a virtual display, 2 for the real one
+@property int virtualDisplay;
+// Apollo and Vibeshine: the PC renders at this percentage of the stream resolution
+@property int renderScale;
 @property NSData* serverCert;
 
 @end

@@ -104,6 +104,9 @@ static BOOL canDecodeHevc444(void) {
     config.optimizeGameSettings = streamSettings.optimizeGames;
     config.playAudioOnPC = streamSettings.playAudioOnPC;
     config.useFramePacing = streamSettings.useFramePacing;
+    config.virtualDisplay = (int)[[NSUserDefaults standardUserDefaults] integerForKey:@"virtualDisplay"];
+    NSInteger renderScale = [[NSUserDefaults standardUserDefaults] integerForKey:@"renderScale"];
+    config.renderScale = renderScale > 0 ? (int)renderScale : 100;
     config.swapABXYButtons = streamSettings.swapABXYButtons;
     
     // multiController must be set before calling getConnectedGamepadMask

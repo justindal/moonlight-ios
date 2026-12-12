@@ -89,6 +89,27 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker(selection: $store.virtualDisplay) {
+                        ForEach(SettingsStore.VirtualDisplay.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    } label: {
+                        SettingsLabel("Virtual Display", systemImage: "display")
+                    }
+                    Picker(selection: $store.renderScale) {
+                        ForEach(SettingsStore.renderScales, id: \.self) { scale in
+                            Text("\(scale)%").tag(scale)
+                        }
+                    } label: {
+                        SettingsLabel("PC Render Scale", systemImage: "square.resize")
+                    }
+                } header: {
+                    Text("PC Display")
+                } footer: {
+                    Text("Apollo and Vibeshine can make a virtual display on the PC at your stream's resolution, so with Match Display the picture fits this screen without black bars. Render scale draws the game larger or smaller than the stream, sharpening it or saving the PC work. Other PCs ignore both.")
+                }
+
+                Section {
                     Toggle(isOn: $store.powerAdaptation) {
                         SettingsLabel("Adapt to Heat and Battery", systemImage: "thermometer.medium")
                     }
