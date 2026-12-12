@@ -37,13 +37,14 @@ git submodule update --init --recursive
 python3 setup-deps.py
 ```
 
-Run both again after pulling. If a build ran before `libs/` existed, it keeps failing on `SDL3.xcframework` until you clean or use a fresh derived data path.
+Run both again after pulling. For the Mac, also run `./build-catalyst-deps.sh`: the prebuilt release has no Mac Catalyst slices yet, so it builds them into `libs/` (takes a few minutes). If a build ran before `libs/` existed, it keeps failing on `SDL3.xcframework` until you clean or use a fresh derived data path.
 
 ## Building
 
 ```bash
 xcodebuild -project Moonlight.xcodeproj -scheme Moonlight -destination "generic/platform=iOS Simulator" build CODE_SIGNING_ALLOWED=NO
 xcodebuild -project Moonlight.xcodeproj -scheme "Moonlight TV" -destination "generic/platform=tvOS Simulator" build CODE_SIGNING_ALLOWED=NO
+xcodebuild -project Moonlight.xcodeproj -scheme Moonlight -destination "generic/platform=macOS,variant=Mac Catalyst" build CODE_SIGNING_ALLOWED=NO
 ```
 
 CI (`.github/workflows/ci.yml`) builds both schemes in Debug and Release. There is no unit test target.

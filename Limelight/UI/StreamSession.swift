@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) && !targetEnvironment(macCatalyst)
 import ActivityKit
 #endif
 import Observation
@@ -288,7 +288,7 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
     // MARK: Live Activity
 
     @ObservationIgnored private var streamStart = Date.now
-    #if os(iOS)
+    #if os(iOS) && !targetEnvironment(macCatalyst)
     @ObservationIgnored private var activity: Activity<StreamActivityAttributes>?
     #endif
 
@@ -298,7 +298,7 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
     /// Shows the game on the Lock Screen and in the Dynamic Island while the app is away, such as in
     /// Picture in Picture. ActivityKit only takes requests from the foreground, so it starts with the stream.
     private func startActivity() {
-        #if os(iOS)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
         Self.current = self
         guard activity == nil, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let attributes = StreamActivityAttributes(gameName: info.gameName, pcName: info.hostName)
@@ -313,7 +313,7 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
 
     /// Ends the Live Activity. Called when the stream goes away.
     func streamEnded() {
-        #if os(iOS)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
         if let activity {
             self.activity = nil
             Task { await activity.end(nil, dismissalPolicy: .immediate) }
@@ -323,7 +323,7 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
 
     /// Ends activities left from a stream the app didn't get to close, such as when it was killed in Picture in Picture.
     static func endLeftoverActivities() {
-        #if os(iOS)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
         for activity in Activity<StreamActivityAttributes>.activities {
             Task { await activity.end(nil, dismissalPolicy: .immediate) }
         }

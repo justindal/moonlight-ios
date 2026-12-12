@@ -31,13 +31,13 @@
 #import <AVFoundation/AVDisplayCriteria.h>
 #import <AVKit/AVDisplayManager.h>
 #import <AVKit/UIWindow.h>
-#endif
 
 @interface AVDisplayCriteria()
 @property(readonly) int videoDynamicRange;
 @property(readonly, nonatomic) float refreshRate;
 - (id)initWithRefreshRate:(float)arg1 videoDynamicRange:(int)arg2;
 @end
+#endif
 
 #if TARGET_OS_TV
 @interface StreamFrameViewController () <StreamOverlayActions, AdaptiveBitrateDelegate>
