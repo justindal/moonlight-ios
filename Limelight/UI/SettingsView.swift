@@ -61,9 +61,13 @@ struct SettingsView: View {
                     } label: {
                         SettingsLabel("Renderer", systemImage: "cpu")
                     }
-                    if store.metalRenderer, #available(iOS 26.0, tvOS 26.0, *) {
-                        Toggle(isOn: $store.superResolution) {
-                            SettingsLabel("Super Resolution", systemImage: "sparkles")
+                    if store.metalRenderer, SettingsStore.Upscaling.available.count > 1 {
+                        Picker(selection: $store.upscaling) {
+                            ForEach(SettingsStore.Upscaling.available) { option in
+                                Text(option.title).tag(option)
+                            }
+                        } label: {
+                            SettingsLabel("Upscaling", systemImage: "arrow.up.backward.and.arrow.down.forward")
                         }
                     }
                     #if os(iOS)
@@ -73,19 +77,14 @@ struct SettingsView: View {
                     Toggle(isOn: $store.externalDisplay) {
                         SettingsLabel("Use External Display", systemImage: "tv")
                     }
-                    if store.metalRenderer {
-                        Toggle(isOn: $store.metalUpscaling) {
-                            SettingsLabel("MetalFX Upscaling", systemImage: "arrow.up.backward.and.arrow.down.forward")
-                        }
-                    }
                     #endif
                 } header: {
                     Text("Display")
                 } footer: {
                     #if os(iOS)
-                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Super Resolution sharpens a low-resolution stream, like 720p on a slow connection, and works best below 1080p. Picture in Picture needs the System renderer. With an external display, the video plays there and this screen keeps touch and controls.")
+                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency, and can upscale a stream that's smaller than the screen. Both are experimental. MetalFX is the lighter upscaler. Super Resolution sharpens low-resolution streams, like 720p on a slow connection, and works best below 1080p. Picture in Picture needs the System renderer. With an external display, the video plays there and this screen keeps touch and controls.")
                     #else
-                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Super Resolution sharpens a low-resolution stream, like 720p on a slow connection, and works best below 1080p.")
+                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency. Both are experimental. Super Resolution sharpens low-resolution streams, like 720p on a slow connection, and works best below 1080p.")
                     #endif
                 }
 

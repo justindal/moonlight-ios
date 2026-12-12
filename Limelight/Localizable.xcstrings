@@ -100,10 +100,10 @@
     "4:4:4 Color" : {
 
     },
-    "4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Super Resolution sharpens a low-resolution stream, like 720p on a slow connection, and works best below 1080p." : {
+    "4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency, and can upscale a stream that's smaller than the screen. Both are experimental. MetalFX is the lighter upscaler. Super Resolution sharpens low-resolution streams, like 720p on a slow connection, and works best below 1080p. Picture in Picture needs the System renderer. With an external display, the video plays there and this screen keeps touch and controls." : {
 
     },
-    "4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency and sharpen a stream that's smaller than the screen. Both are experimental. Super Resolution sharpens a low-resolution stream, like 720p on a slow connection, and works best below 1080p. Picture in Picture needs the System renderer. With an external display, the video plays there and this screen keeps touch and controls." : {
+    "4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency. Both are experimental. Super Resolution sharpens low-resolution streams, like 720p on a slow connection, and works best below 1080p." : {
 
     },
     "5.1 Surround" : {
@@ -547,9 +547,6 @@
     "Metal" : {
 
     },
-    "MetalFX Upscaling" : {
-
-    },
     "Moonlight finds PCs running Sunshine on your network. You can also add one by its address." : {
 
     },
@@ -787,6 +784,9 @@
 
     },
     "Profile" : {
+
+    },
+    "PyroWave needs a Vibeshine PC and a wired network with hundreds of Mbps to spare. Other PCs use HEVC or H.264. It streams in SDR." : {
 
     },
     "Quit" : {
@@ -1078,6 +1078,9 @@
 
     },
     "Up Arrow" : {
+
+    },
+    "Upscaling" : {
 
     },
     "Use %lld fps" : {

@@ -163,16 +163,49 @@ final class SettingsStore {
         set { update { UserDefaults.standard.set(newValue, forKey: "metalRenderer") } }
     }
 
-    /// VideoToolbox's ML super resolution, for low-resolution streams. Metal renderer only, iOS and tvOS 26.
-    var superResolution: Bool {
-        get { _ = revision; return UserDefaults.standard.bool(forKey: "superResolution") }
-        set { update { UserDefaults.standard.set(newValue, forKey: "superResolution") } }
+    enum Upscaling: CaseIterable, Identifiable {
+        /// MetalFX spatial upscaling, iOS only
+        case off, metalFX
+        /// VideoToolbox's ML super resolution, for low-resolution streams. iOS and tvOS 26.
+        case superResolution
+
+        var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .off: String(localized: "Off")
+            case .metalFX: "MetalFX"
+            case .superResolution: String(localized: "Super Resolution")
+            }
+        }
+
+        static var available: [Upscaling] {
+            var options: [Upscaling] = [.off]
+            #if os(iOS)
+            options.append(.metalFX)
+            #endif
+            if #available(iOS 26.0, tvOS 26.0, *) {
+                options.append(.superResolution)
+            }
+            return options
+        }
     }
 
-    /// MetalFX spatial upscaling when the screen is bigger than the stream. Metal renderer only.
-    var metalUpscaling: Bool {
-        get { _ = revision; return UserDefaults.standard.bool(forKey: "metalUpscaling") }
-        set { update { UserDefaults.standard.set(newValue, forKey: "metalUpscaling") } }
+    /// How the Metal renderer fills a screen bigger than the stream. One upscaler at a time,
+    /// stored as the renderer's "superResolution" and "metalUpscaling" keys.
+    var upscaling: Upscaling {
+        get {
+            _ = revision
+            let defaults = UserDefaults.standard
+            if defaults.bool(forKey: "superResolution") { return .superResolution }
+            return defaults.bool(forKey: "metalUpscaling") ? .metalFX : .off
+        }
+        set {
+            update {
+                UserDefaults.standard.set(newValue == .superResolution, forKey: "superResolution")
+                UserDefaults.standard.set(newValue == .metalFX, forKey: "metalUpscaling")
+            }
+        }
     }
 
     /// Keeps the stream in a floating window when leaving the app. On unless turned off.
