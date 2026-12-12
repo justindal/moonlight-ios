@@ -7,6 +7,7 @@
 //
 
 #import "StreamFrameViewController.h"
+#import <GameController/GameController.h>
 #import "SceneDelegate.h"
 #import "VideoDecoderRenderer.h"
 #import "StreamManager.h"
@@ -105,6 +106,15 @@
     // Created in code on iOS, so set what the storyboard used to
     self.view.multipleTouchEnabled = YES;
     self.view.backgroundColor = [UIColor blackColor];
+
+    // Since iOS 26, controllers also arrive as UIKit presses, so pushing the left stick
+    // up became an Up Arrow key press on top of the stick itself. Keep controller
+    // input to the Game Controller framework while streaming.
+    if (@available(iOS 18.0, *)) {
+        GCEventInteraction* controllerOnly = [[GCEventInteraction alloc] init];
+        controllerOnly.handledEventTypes = GCUIEventTypeGamepad;
+        [self.view addInteraction:controllerOnly];
+    }
 #endif
 
     [self.navigationController setNavigationBarHidden:YES animated:YES];

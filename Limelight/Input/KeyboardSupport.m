@@ -17,6 +17,11 @@
         return [KeyboardSupport sendKeyEvent:press.key down:down];
     }
     else {
+#if !TARGET_OS_TV
+        // On iOS, a press without a key comes from a game controller, not a keyboard.
+        // ControllerSupport already sends those, so sending an arrow key too would double them.
+        return NO;
+#else
         short keyCode;
 
         switch (press.type) {
@@ -42,6 +47,7 @@
                             0);
         
         return YES;
+#endif
     }
 }
 
