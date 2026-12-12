@@ -44,7 +44,6 @@
 -(void) updateRightTrigger:(Controller*)controller right:(unsigned char)right;
 -(void) updateTriggers:(Controller*)controller left:(unsigned char)left right:(unsigned char)right;
 
--(void) updateButtonFlags:(Controller*)controller flags:(int)flags;
 -(void) setButtonFlag:(Controller*)controller flags:(int)flags;
 -(void) clearButtonFlag:(Controller*)controller flags:(int)flags;
 

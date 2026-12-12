@@ -307,7 +307,7 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
         return -1;
     }
     
-    // Disable lowering volume of other audio streams (SDL sets AVAudioSessionCategoryOptionDuckOthers by default)
+    // Don't lower other apps' audio, whichever output plays
     [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
     
     return 0;
@@ -357,6 +357,8 @@ static BOOL openSdlAudio(void)
         audioStream = NULL;
         return NO;
     }
+    // SDL sets AVAudioSessionCategoryOptionDuckOthers by default, which lowers other apps' audio
+    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
     return YES;
 }
 

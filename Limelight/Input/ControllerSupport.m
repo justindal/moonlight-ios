@@ -57,7 +57,7 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
     // With several pads, the one last used drives the mouse, so an idle one can't cancel it
     __weak Controller* _mouseModeDriver;
     int16_t _mouseStickX, _mouseStickY, _scrollStickX, _scrollStickY;
-    float _mouseRemainderX, _mouseRemainderY, _scrollRemainder;
+    float _mouseRemainderX, _mouseRemainderY;
 }
 
 // UPDATE_BUTTON_FLAG(controller, flag, pressed)
@@ -262,18 +262,26 @@ static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type
 }
 
 -(void) setAdaptiveTriggers:(uint16_t)controllerNumber eventFlags:(uint8_t)eventFlags typeLeft:(uint8_t)typeLeft typeRight:(uint8_t)typeRight left:(NSData*)left right:(NSData*)right {
+    // The payloads are the DualSense's own trigger effect bytes, which Sunshine passes through
+    // like Moonlight Qt's SDL_GameControllerSendEffect path expects
     if (@available(iOS 15.4, tvOS 15.4, *)) {
-        Controller* controller = [_controllers objectForKey:[NSNumber numberWithInteger:controllerNumber]];
-        if (![controller.gamepad.extendedGamepad isKindOfClass:[GCDualSenseGamepad class]] || left.length < DS_EFFECT_PAYLOAD_SIZE || right.length < DS_EFFECT_PAYLOAD_SIZE) {
+        if (left.length < DS_EFFECT_PAYLOAD_SIZE || right.length < DS_EFFECT_PAYLOAD_SIZE) {
             return;
         }
-        GCDualSenseGamepad* gamepad = (GCDualSenseGamepad*)controller.gamepad.extendedGamepad;
-        if (eventFlags & DS_EFFECT_LEFT_TRIGGER) {
-            applyTriggerEffect(gamepad.leftTrigger, typeLeft, left.bytes);
-        }
-        if (eventFlags & DS_EFFECT_RIGHT_TRIGGER) {
-            applyTriggerEffect(gamepad.rightTrigger, typeRight, right.bytes);
-        }
+        // Controllers come and go on the main thread, so look this one up there
+        dispatch_async(dispatch_get_main_queue(), ^{
+            Controller* controller = [self->_controllers objectForKey:[NSNumber numberWithInteger:controllerNumber]];
+            if (![controller.gamepad.extendedGamepad isKindOfClass:[GCDualSenseGamepad class]]) {
+                return;
+            }
+            GCDualSenseGamepad* gamepad = (GCDualSenseGamepad*)controller.gamepad.extendedGamepad;
+            if (eventFlags & DS_EFFECT_LEFT_TRIGGER) {
+                applyTriggerEffect(gamepad.leftTrigger, typeLeft, left.bytes);
+            }
+            if (eventFlags & DS_EFFECT_RIGHT_TRIGGER) {
+                applyTriggerEffect(gamepad.rightTrigger, typeRight, right.bytes);
+            }
+        });
     }
 }
 
@@ -379,22 +387,6 @@ static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type
                 }
             }
         }
-    }
-}
-
--(void) updateButtonFlags:(Controller*)controller flags:(int)flags
-{
-    @synchronized(controller) {
-        controller.lastButtonFlags = flags;
-        
-        // This must be called before handleSpecialCombosPressed
-        // because we clear the original button flags there
-        int releasedButtons = (controller.lastButtonFlags ^ flags) & ~flags;
-        int pressedButtons = (controller.lastButtonFlags ^ flags) & flags;
-        
-        [self handleSpecialCombosReleased:controller releasedButtons:releasedButtons];
-        
-        [self handleSpecialCombosPressed:controller pressedButtons:pressedButtons];
     }
 }
 
@@ -1403,7 +1395,7 @@ static void applyTriggerEffect(GCDualSenseAdaptiveTrigger* trigger, uint8_t type
     [self releaseMouseModeButtons];
     _mouseModeDriver = nil;
     _mouseStickX = _mouseStickY = _scrollStickX = _scrollStickY = 0;
-    _mouseRemainderX = _mouseRemainderY = _scrollRemainder = 0;
+    _mouseRemainderX = _mouseRemainderY = 0;
     
     if (mouseMode) {
         // Release whatever the game last saw from each gamepad
@@ -1476,12 +1468,8 @@ static float mouseModeAxis(int16_t value)
         LiSendMouseMoveEvent(dx, dy);
     }
     
-    _scrollRemainder += mouseModeAxis(_scrollStickY) * 20;
-    short scroll = (short)_scrollRemainder;
-    if (scroll != 0) {
-        _scrollRemainder -= scroll;
-        LiSendHighResScrollEvent(scroll);
-    }
+    // Follows the scroll speed and direction settings, like a trackpad or mouse wheel
+    InputPreferencesSendScroll(mouseModeAxis(_scrollStickY) * 20);
 }
 
 -(void) connectionEstablished

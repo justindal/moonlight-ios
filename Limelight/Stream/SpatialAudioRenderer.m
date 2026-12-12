@@ -97,13 +97,7 @@ static const double kStallSeconds = 1.0;
 }
 
 - (void)enqueueSamples:(const short*)samples frames:(int)frames {
-    if (_renderer.status == AVQueuedSampleBufferRenderingStatusFailed) {
-        // The output changed in a way the renderer can't follow. Start over.
-        [_renderer flush];
-        [_synchronizer setRate:0];
-        _started = NO;
-    }
-
+    // A failed renderer isn't restarted here: isFailing reports it and the caller switches to SDL
     if (_started) {
         double queued = [self queuedMilliseconds];
         if (queued > kMaxQueuedMs) {

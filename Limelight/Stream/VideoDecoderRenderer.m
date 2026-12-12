@@ -702,7 +702,7 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     }
     
     // Check for previous decoder errors before doing anything
-    if (metalPresenter == nil && videoRenderer.status == AVQueuedSampleBufferRenderingStatusFailed || videoRenderer.requiresFlushToResumeDecoding) {
+    if (metalPresenter == nil && (videoRenderer.status == AVQueuedSampleBufferRenderingStatusFailed || videoRenderer.requiresFlushToResumeDecoding)) {
         Log(LOG_E, @"Video renderer needs reset: %@", videoRenderer.error);
         
         // Flushing resets the renderer's status and decoder state

@@ -923,12 +923,12 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 
 - (void)textFieldDidEndEditing:(UITextField *)textField {
 #if !TARGET_OS_TV
+    // Released through the bar's queue, so they can't overtake presses still waiting there
     [keyboardBar releaseAll];
-#endif
-    for (NSNumber* keyCode in keysDown) {
-        LiSendKeyboardEvent([keyCode shortValue], KEY_ACTION_UP, 0);
+    for (NSNumber* keyCode in [keysDown copy]) {
+        [self sendBarKey:keyCode.shortValue down:NO];
     }
-    [keysDown removeAllObjects];
+#endif
 }
 
 - (void)onKeyboardPressed:(UITextField *)textField {

@@ -97,6 +97,7 @@ typedef struct {
     size_t _srWidth, _srHeight;      // source size the processor was set up for
     OSType _srFormat;
     _Atomic BOOL _srPreparing;
+    BOOL _srStopped;                 // guarded by _srLock, so a setup that finishes late is thrown away
     int64_t _srFrameIndex;
     id<MTLTexture> _scalerInput;
     id<MTLTexture> _scalerOutput;
@@ -335,6 +336,9 @@ static OSType outputPixelFormat(CMVideoFormatDescriptionRef format)
 
 - (void)start
 {
+    os_unfair_lock_lock(&_srLock);
+    _srStopped = NO;
+    os_unfair_lock_unlock(&_srLock);
     _renderThreadStopped = NO;
     _renderThread = [[NSThread alloc] initWithTarget:self selector:@selector(renderThreadMain) object:nil];
     _renderThread.name = @"Metal Video";
@@ -374,6 +378,9 @@ static OSType outputPixelFormat(CMVideoFormatDescriptionRef format)
         _renderThread = nil;
     }
     [self invalidateSession];
+    os_unfair_lock_lock(&_srLock);
+    _srStopped = YES;
+    os_unfair_lock_unlock(&_srLock);
     [self endSuperResolution];
 }
 
@@ -447,6 +454,13 @@ static OSType outputPixelFormat(CMVideoFormatDescriptionRef format)
         Log(LOG_W, @"Super resolution doesn't take pixel format %08x", (unsigned)format);
         return;
     }
+    // The output keeps the source format, which the renderer knows how to draw
+    id outputFormats = config.destinationPixelBufferAttributes[(__bridge NSString*)kCVPixelBufferPixelFormatTypeKey];
+    if ([outputFormats isKindOfClass:[NSArray class]] ? ![outputFormats containsObject:@(format)] :
+        (outputFormats != nil && ![outputFormats isEqual:@(format)])) {
+        Log(LOG_W, @"Super resolution can't output pixel format %08x", (unsigned)format);
+        return;
+    }
     
     VTFrameProcessor* processor = [[VTFrameProcessor alloc] init];
     NSError* error;
@@ -468,11 +482,20 @@ static OSType outputPixelFormat(CMVideoFormatDescriptionRef format)
         return;
     }
     
-    Log(LOG_I, @"Super resolution scaling %zux%zu by %.1fx", width, height, scale);
     os_unfair_lock_lock(&_srLock);
-    _srProcessor = processor;
-    _srPool = pool;
+    BOOL stopped = _srStopped;
+    if (!stopped) {
+        _srProcessor = processor;
+        _srPool = pool;
+    }
     os_unfair_lock_unlock(&_srLock);
+    if (stopped) {
+        // The stream ended while this was setting up
+        [processor endSession];
+        CVPixelBufferPoolRelease(pool);
+        return;
+    }
+    Log(LOG_I, @"Super resolution scaling %zux%zu by %.1fx", width, height, scale);
 }
 #endif
 

@@ -47,11 +47,17 @@
     // Services found, by name, so each is resolved once
     NSMutableSet<NSString*>* services;
     NSMutableDictionary<NSString*, MDNSResolution*>* resolutions;
+    // When each service last resolved, and to which addresses, to notice a PC that moved
+    NSMutableDictionary<NSString*, NSDate*>* resolvedAt;
+    NSMutableDictionary<NSString*, NSSet<NSData*>*>* resolvedAddresses;
     BOOL scanActive;
     BOOL timerPending;
 }
 
 static const char* NV_SERVICE_TYPE = "_nvstream._tcp";
+
+// How often a known PC is resolved again, in case its address changed
+static const NSTimeInterval kReresolveInterval = 30;
 
 - (id) initWithCallback:(id<MDNSCallback>)callback {
     self = [super init];
@@ -61,6 +67,8 @@ static const char* NV_SERVICE_TYPE = "_nvstream._tcp";
     scanActive = FALSE;
     services = [[NSMutableSet alloc] init];
     resolutions = [[NSMutableDictionary alloc] init];
+    resolvedAt = [[NSMutableDictionary alloc] init];
+    resolvedAddresses = [[NSMutableDictionary alloc] init];
     
     return self;
 }
@@ -104,6 +112,8 @@ static const char* NV_SERVICE_TYPE = "_nvstream._tcp";
 
 - (void) forgetHosts {
     [services removeAllObjects];
+    [resolvedAt removeAllObjects];
+    [resolvedAddresses removeAllObjects];
 }
 
 + (NSString*)sockAddrToString:(NSData*)addrData {
@@ -318,6 +328,14 @@ static const char* NV_SERVICE_TYPE = "_nvstream._tcp";
     });
     nw_browser_start(browser);
     
+    // The browser only reports a PC once, so resolve known ones again now and then
+    for (NSString* name in services) {
+        NSDate* last = resolvedAt[name];
+        if (last != nil && -last.timeIntervalSinceNow >= kReresolveInterval) {
+            [self resolveService:name];
+        }
+    }
+    
     // Search again in 5 seconds. We need to do this because
     // we want more aggressive querying than Bonjour will normally
     // do for when we're at the hosts screen. This also covers scenarios
@@ -354,6 +372,8 @@ static NSString* serviceName(nw_browse_result_t result) {
         [services removeObject:name];
         [resolutions[name] cancel];
         [resolutions removeObjectForKey:name];
+        [resolvedAt removeObjectForKey:name];
+        [resolvedAddresses removeObjectForKey:name];
     }
 }
 
@@ -457,6 +477,17 @@ static void resolveCallback(DNSServiceRef ref, DNSServiceFlags flags, uint32_t i
     }
     [resolution cancel];
     [resolutions removeObjectForKey:resolution.name];
+    resolvedAt[resolution.name] = [NSDate date];
+    
+    // Reporting a host costs a STUN request, so only do it when something changed
+    NSSet<NSData*>* addresses = [NSSet setWithArray:resolution.addresses];
+    if ([resolvedAddresses[resolution.name] isEqualToSet:addresses]) {
+        return;
+    }
+    if (resolvedAddresses[resolution.name] != nil) {
+        Log(LOG_I, @"Address changed for %@", resolution.name);
+    }
+    resolvedAddresses[resolution.name] = addresses;
     [self resolvedHostName:resolution.hostName addresses:resolution.addresses];
 }
 

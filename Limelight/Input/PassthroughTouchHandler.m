@@ -91,6 +91,15 @@
 
 - (void)touchesCancelled:(NSSet *)touches withEvent:(UIEvent *)event {
     if ([self hostSupportsTouch]) {
+        if (touches.count == 0) {
+            // The handler is going away, so lift every finger it put down
+            if (pointerIds.count > 0) {
+                LiSendTouchEvent(LI_TOUCH_EVENT_CANCEL_ALL, 0, 0, 0, 0, 0, 0, LI_ROT_UNKNOWN);
+                [pointerIds removeAllObjects];
+            }
+            [fallback touchesCancelled:touches withEvent:event];
+            return;
+        }
         [self sendTouches:touches type:LI_TOUCH_EVENT_CANCEL];
     }
     else {
