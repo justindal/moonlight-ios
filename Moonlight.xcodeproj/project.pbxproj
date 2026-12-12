@@ -204,6 +204,9 @@
 		FBD1C8E21A8AD71400C6703C /* Logger.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD1C8E11A8AD71400C6703C /* Logger.m */; };
 		FBD3494319FC9C04002D2A60 /* AppAssetManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD3494219FC9C04002D2A60 /* AppAssetManager.m */; };
 		FBD349621A0089F6002D2A60 /* DataManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD349611A0089F6002D2A60 /* DataManager.m */; };
+		C0F5E1A100000000000000A8 /* MoonlightTopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0F5E1A100000000000000A2 /* MoonlightTopShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C0F5E1A100000000000000AF /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D43529C509FE1E868A /* WidgetSnapshot.swift */; };
+		C0F5E1A100000000000000B0 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D43529C509FE1E868A /* WidgetSnapshot.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -242,6 +245,13 @@
 			remoteGlobalIDString = FB1A67EE21324EE300507771;
 			remoteInfo = "moonlight-common-tv";
 		};
+		C0F5E1A100000000000000AA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FB290CE619B2C406004C83CF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0F5E1A100000000000000A1;
+			remoteInfo = MoonlightTopShelf;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -274,6 +284,17 @@
 			dstSubfolderSpec = 13;
 			files = (
 				B9193C2D30CBA00400078A19 /* MoonlightWidgetsExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0F5E1A100000000000000A9 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C0F5E1A100000000000000A8 /* MoonlightTopShelf.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -479,6 +500,7 @@
 		FBD3494219FC9C04002D2A60 /* AppAssetManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = AppAssetManager.m; sourceTree = "<group>"; };
 		FBD349601A0089F6002D2A60 /* DataManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = DataManager.h; path = Database/DataManager.h; sourceTree = "<group>"; };
 		FBD349611A0089F6002D2A60 /* DataManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = DataManager.m; path = Database/DataManager.m; sourceTree = "<group>"; };
+		C0F5E1A100000000000000A2 /* MoonlightTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MoonlightTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -490,10 +512,18 @@
 			);
 			target = B9193C1D30CBA00300078A19 /* MoonlightWidgetsExtension */;
 		};
+		C0F5E1A100000000000000A4 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = C0F5E1A100000000000000A1 /* MoonlightTopShelf */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B9193C2330CBA00300078A19 /* MoonlightWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (B9193C3130CBA00400078A19 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = MoonlightWidgets; sourceTree = "<group>"; };
+		C0F5E1A100000000000000A3 /* MoonlightTopShelf */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (C0F5E1A100000000000000A4 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = MoonlightTopShelf; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -544,6 +574,13 @@
 				FB4679011A57048000377732 /* CoreFoundation.framework in Frameworks */,
 				A10000022F00000100000001 /* SDL3.xcframework in Frameworks */,
 				98882A062AF60F7000C5A11C /* libavcodec.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0F5E1A100000000000000A6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -635,6 +672,7 @@
 				FB290CF919B2C406004C83CF /* Moonlight */,
 				FB1A67542132419700507771 /* Moonlight TV */,
 				B9193C2330CBA00300078A19 /* MoonlightWidgets */,
+				C0F5E1A100000000000000A3 /* MoonlightTopShelf */,
 				A1B2C3D4919E8129BA407373 /* pyrowave */,
 				FB290CF019B2C406004C83CF /* Frameworks */,
 				FB290CEF19B2C406004C83CF /* Products */,
@@ -647,6 +685,7 @@
 				FB290CEE19B2C406004C83CF /* Moonlight.app */,
 				FB1A67532132419700507771 /* Moonlight TV.app */,
 				B9193C1E30CBA00300078A19 /* MoonlightWidgetsExtension.appex */,
+				C0F5E1A100000000000000A2 /* MoonlightTopShelf.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -991,11 +1030,13 @@
 				FB1A67502132419700507771 /* Frameworks */,
 				FB1A67512132419700507771 /* Resources */,
 				A10000072F00000100000001 /* Embed Frameworks */,
+				C0F5E1A100000000000000A9 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				FB1A68172132509800507771 /* PBXTargetDependency */,
+				C0F5E1A100000000000000AB /* PBXTargetDependency */,
 			);
 			name = "Moonlight TV";
 			packageProductDependencies = (
@@ -1029,6 +1070,28 @@
 			productReference = FB290CEE19B2C406004C83CF /* Moonlight.app */;
 			productType = "com.apple.product-type.application";
 		};
+		C0F5E1A100000000000000A1 /* MoonlightTopShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0F5E1A100000000000000AE /* Build configuration list for PBXNativeTarget "MoonlightTopShelf" */;
+			buildPhases = (
+				C0F5E1A100000000000000A5 /* Sources */,
+				C0F5E1A100000000000000A6 /* Frameworks */,
+				C0F5E1A100000000000000A7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C0F5E1A100000000000000A3 /* MoonlightTopShelf */,
+			);
+			name = MoonlightTopShelf;
+			packageProductDependencies = (
+			);
+			productName = MoonlightTopShelf;
+			productReference = C0F5E1A100000000000000A2 /* MoonlightTopShelf.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -1041,6 +1104,9 @@
 				ORGANIZATIONNAME = "Moonlight Game Streaming Project";
 				TargetAttributes = {
 					B9193C1D30CBA00300078A19 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					C0F5E1A100000000000000A1 = {
 						CreatedOnToolsVersion = 27.2;
 					};
 					FB1A67522132419700507771 = {
@@ -1083,6 +1149,7 @@
 				FB290CED19B2C406004C83CF /* Moonlight */,
 				FB1A67522132419700507771 /* Moonlight TV */,
 				B9193C1D30CBA00300078A19 /* MoonlightWidgetsExtension */,
+				C0F5E1A100000000000000A1 /* MoonlightTopShelf */,
 			);
 		};
 /* End PBXProject section */
@@ -1133,6 +1200,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0F5E1A100000000000000A7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -1150,6 +1224,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0F5E1A100000000000000B0 /* WidgetSnapshot.swift in Sources */,
 				A1B2C3D41E7F87D387CA4A39 /* PyroWaveDecoder.m in Sources */,
 				A1B2C3D4DF607E3369293CA9 /* pyrowave_bitstream.cpp in Sources */,
 				A1B2C3D48EF535132F26DE97 /* pyrowave_decoder.mm in Sources */,
@@ -1315,6 +1390,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0F5E1A100000000000000A5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0F5E1A100000000000000AF /* WidgetSnapshot.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -1332,6 +1415,11 @@
 			isa = PBXTargetDependency;
 			name = "moonlight-common-tv";
 			targetProxy = FB1A68162132509800507771 /* PBXContainerItemProxy */;
+		};
+		C0F5E1A100000000000000AB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0F5E1A100000000000000A1 /* MoonlightTopShelf */;
+			targetProxy = C0F5E1A100000000000000AA /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1447,6 +1535,7 @@
 		FB1A67662132419A00507771 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Moonlight TV/Moonlight TV.entitlements";
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = "Launch Image";
 				CLANG_ANALYZER_NONNULL = YES;
@@ -1505,6 +1594,7 @@
 		FB1A67672132419A00507771 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Moonlight TV/Moonlight TV.entitlements";
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = "Launch Image";
 				CLANG_ANALYZER_NONNULL = YES;
@@ -1790,6 +1880,64 @@
 			};
 			name = Release;
 		};
+		C0F5E1A100000000000000AC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MoonlightTopShelf/MoonlightTopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MoonlightTopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Moonlight;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Moonlight Game Streaming Project. All rights reserved.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 9.0.2;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.moonlight-stream.Moonlight.TopShelf";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Debug;
+		};
+		C0F5E1A100000000000000AD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MoonlightTopShelf/MoonlightTopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MoonlightTopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Moonlight;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Moonlight Game Streaming Project. All rights reserved.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 9.0.2;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.moonlight-stream.Moonlight.TopShelf";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1825,6 +1973,15 @@
 			buildConfigurations = (
 				FB290D2119B2C406004C83CF /* Debug */,
 				FB290D2219B2C406004C83CF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0F5E1A100000000000000AE /* Build configuration list for PBXNativeTarget "MoonlightTopShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0F5E1A100000000000000AC /* Debug */,
+				C0F5E1A100000000000000AD /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -44,10 +44,10 @@
     if (connectionOptions.shortcutItem != nil) {
         [self queueShortcutItem:connectionOptions.shortcutItem completionHandler:nil];
     }
+#endif
     for (UIOpenURLContext* context in connectionOptions.URLContexts) {
         [HostStore handleOpenURL:context.URL];
     }
-#endif
 }
 
 - (void)sceneDidEnterBackground:(UIScene *)scene {
@@ -55,16 +55,16 @@
     [(AppDelegate*)UIApplication.sharedApplication.delegate saveContext];
 }
 
-#if !TARGET_OS_TV
-- (void)windowScene:(UIWindowScene *)windowScene performActionForShortcutItem:(UIApplicationShortcutItem *)shortcutItem completionHandler:(void (^)(BOOL))completionHandler {
-    [self queueShortcutItem:shortcutItem completionHandler:completionHandler];
-}
-
-// moonlight://play links from the home screen widget
+// moonlight://play links from the home screen widget and the Top Shelf
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
     for (UIOpenURLContext* context in URLContexts) {
         [HostStore handleOpenURL:context.URL];
     }
+}
+
+#if !TARGET_OS_TV
+- (void)windowScene:(UIWindowScene *)windowScene performActionForShortcutItem:(UIApplicationShortcutItem *)shortcutItem completionHandler:(void (^)(BOOL))completionHandler {
+    [self queueShortcutItem:shortcutItem completionHandler:completionHandler];
 }
 
 - (void)queueShortcutItem:(UIApplicationShortcutItem*)shortcutItem completionHandler:(void (^)(BOOL))completionHandler {

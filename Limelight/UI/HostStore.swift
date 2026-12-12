@@ -4,6 +4,8 @@ import UIKit
 import os
 #if os(iOS)
 import WidgetKit
+#else
+import TVServices
 #endif
 
 /// A PC as the views see it: a snapshot of a TemporaryHost.
@@ -358,7 +360,6 @@ final class HostStore: NSObject {
 
     /// New box art: drops the widget's old copy, then refreshes the widgets and Spotlight once the burst of downloads settles.
     private func artArrived(for gameID: String) {
-        #if os(iOS)
         if let container = WidgetSnapshot.containerURL {
             let file = "art-\(gameID.replacingOccurrences(of: "/", with: "-")).jpg"
             try? FileManager.default.removeItem(at: container.appendingPathComponent(file))
@@ -368,24 +369,31 @@ final class HostStore: NSObject {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled, let self else { return }
             updateWidgets(force: true)
+            #if os(iOS)
             GameEntity.updateSpotlight()
+            #endif
         }
-        #endif
     }
 
-    /// Writes the most recent games, or the first few when none were played, for the widget.
+    /// Writes the most recent games, or the first few when none were played, for the widget
+    /// on iOS and the Top Shelf on Apple TV.
     func updateWidgets(force: Bool = false) {
-        #if os(iOS)
         guard let container = WidgetSnapshot.containerURL else { return }
         let visible = gamesByPreference
+        #if os(iOS)
         let picked = Array(visible.prefix(4))
+        let artSize = CGSize(width: 300, height: 400)
+        #else
+        let picked = Array(visible.prefix(10))
+        let artSize = CGSize(width: 404, height: 608)
+        #endif
 
         let snapshot = WidgetSnapshot(games: picked.map { game in
             let file = "art-\(game.id.replacingOccurrences(of: "/", with: "-")).jpg"
             let target = container.appendingPathComponent(file)
             var hasArt = FileManager.default.fileExists(atPath: target.path)
             if !hasArt, let source = boxArtURL(for: game), let image = UIImage(contentsOfFile: source.path),
-               let data = image.preparingThumbnail(of: CGSize(width: 300, height: 400))?.jpegData(compressionQuality: 0.8) {
+               let data = image.preparingThumbnail(of: artSize)?.jpegData(compressionQuality: 0.8) {
                 hasArt = (try? data.write(to: target, options: .atomic)) != nil
             }
             return WidgetSnapshot.Game(id: game.id, name: game.name, pcName: game.hostName, artFile: hasArt ? file : nil)
@@ -395,16 +403,16 @@ final class HostStore: NSObject {
         let saved = WidgetSnapshot.load()
         guard force || snapshot.games != saved?.games || snapshot.catalog != saved?.catalog else { return }
         snapshot.save()
+        #if os(iOS)
         WidgetCenter.shared.reloadAllTimelines()
         ControlCenter.shared.reloadAllControls()
+        #else
+        TVTopShelfContentProvider.topShelfContentDidChange()
         #endif
     }
 
-    /// Plays the game in a moonlight://play link from the widget.
+    /// Plays the game in a moonlight://play link from the widget or the Top Shelf.
     @objc static func handleOpenURL(_ url: URL) -> Bool {
-        #if os(tvOS)
-        return false
-        #else
         guard let gameID = WidgetSnapshot.gameID(from: url) else { return false }
         if let current {
             current.playWhenReady(gameID: gameID)
@@ -412,7 +420,6 @@ final class HostStore: NSObject {
             launchGameID = gameID
         }
         return true
-        #endif
     }
 
     // MARK: Siri and Shortcuts
