@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4DC46BDEAB652E1EC /* ConnectionTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D465BE2F7719F2CF0F /* ConnectionTest.swift */; };
+		A1B2C3D4B08C2E519B618B9B /* ConnectionTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D465BE2F7719F2CF0F /* ConnectionTest.swift */; };
 		A1B2C3D41E7F87D387CA4A39 /* PyroWaveDecoder.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4AAB1821931BCA435 /* PyroWaveDecoder.m */; };
 		A1B2C3D4DD8FB981B01C9C42 /* PyroWaveDecoder.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4AAB1821931BCA435 /* PyroWaveDecoder.m */; };
 		A1B2C3D4DF607E3369293CA9 /* pyrowave_bitstream.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4087BF843F98BC343 /* pyrowave_bitstream.cpp */; settings = {COMPILER_FLAGS = "-std=gnu++17 -w"; }; };
@@ -302,6 +304,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D465BE2F7719F2CF0F /* ConnectionTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionTest.swift; sourceTree = "<group>"; };
 		A1B2C3D4AAB1821931BCA435 /* PyroWaveDecoder.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PyroWaveDecoder.m; sourceTree = "<group>"; };
 		A1B2C3D48502CA114BFEF1FC /* PyroWaveDecoder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PyroWaveDecoder.h; sourceTree = "<group>"; };
 		A1B2C3D45C8F17CB525AFDE9 /* pyrowave_msl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = shaders/pyrowave_msl.h; sourceTree = "<group>"; };
@@ -606,6 +609,7 @@
 		A1B2C3D40000000000000100 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D465BE2F7719F2CF0F /* ConnectionTest.swift */,
 				A1B2C3D49A9C8F42C485EB21 /* OnScreenControlsEditor.swift */,
 				A1B2C3D4FFF224D658233B60 /* KeyboardBar.swift */,
 				A1B2C3D4AF864A61861D4F97 /* ControllerNavigator.swift */,
@@ -1224,6 +1228,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4DC46BDEAB652E1EC /* ConnectionTest.swift in Sources */,
 				C0F5E1A100000000000000B0 /* WidgetSnapshot.swift in Sources */,
 				A1B2C3D41E7F87D387CA4A39 /* PyroWaveDecoder.m in Sources */,
 				A1B2C3D4DF607E3369293CA9 /* pyrowave_bitstream.cpp in Sources */,
@@ -1305,6 +1310,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4B08C2E519B618B9B /* ConnectionTest.swift in Sources */,
 				A1B2C3D4DD8FB981B01C9C42 /* PyroWaveDecoder.m in Sources */,
 				A1B2C3D4BE581FB8C51F4AB3 /* pyrowave_bitstream.cpp in Sources */,
 				A1B2C3D4C2557614564EF0E6 /* pyrowave_decoder.mm in Sources */,

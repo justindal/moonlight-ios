@@ -657,6 +657,12 @@ final class HostStore: NSObject {
         return succeeded
     }
 
+    /// Measures latency, jitter and, where the PC offers it, speed. Nil when the PC can't be reached.
+    func measureConnection(_ hostID: String) async -> ConnectionMeasurement? {
+        guard let host = temporaryHosts[hostID] else { return nil }
+        return await ConnectionTest.run(host: host, discovery: discovery)
+    }
+
     func testNetwork() async -> AlertMessage {
         let (result, ports) = await Task.detached { () -> (NetworkTestResult, String?) in
             var ports: NSString?

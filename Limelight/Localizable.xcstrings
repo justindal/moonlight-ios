@@ -13,6 +13,9 @@
     "%@ Mbps" : {
 
     },
+    "%@ Now" : {
+
+    },
     "%@ megabits per second" : {
 
     },
@@ -238,6 +241,9 @@
     "Connection Interrupted" : {
 
     },
+    "Connection Test" : {
+
+    },
     "Contacting the PC" : {
 
     },
@@ -266,6 +272,9 @@
 
     },
     "Couldn't Quit" : {
+
+    },
+    "Couldn't Reach the PC" : {
 
     },
     "Couldn't Start the Game" : {
@@ -487,6 +496,9 @@
     "Input" : {
 
     },
+    "Jitter" : {
+
+    },
     "Keep for This Game" : {
 
     },
@@ -506,6 +518,9 @@
 
     },
     "Last Stream" : {
+
+    },
+    "Latency" : {
 
     },
     "Left Arrow" : {
@@ -529,6 +544,9 @@
     "Looking for PCs…" : {
 
     },
+    "Lost Requests" : {
+
+    },
     "Lower Bitrate for This Game" : {
 
     },
@@ -539,6 +557,9 @@
 
     },
     "Main Keys" : {
+
+    },
+    "Make sure it's on and on the same network, then try again." : {
 
     },
     "Match Display" : {
@@ -891,6 +912,12 @@
     "Same Button" : {
 
     },
+    "Saved to %@, which this PC uses." : {
+
+    },
+    "Saved to %@. Change it any time in Settings." : {
+
+    },
     "Scroll Speed" : {
 
     },
@@ -949,6 +976,9 @@
 
     },
     "Special Keys" : {
+
+    },
+    "Speed" : {
 
     },
     "Square" : {
@@ -1020,7 +1050,16 @@
     "Task Manager" : {
 
     },
+    "Test Again" : {
+
+    },
+    "Test Connection Speed" : {
+
+    },
     "Test Network" : {
+
+    },
+    "Testing the connection. This takes about 10 seconds." : {
 
     },
     "The PC couldn't keep up for %@" : {
@@ -1042,6 +1081,12 @@
 
     },
     "The game was started on another device, or the PC didn't respond. Quit it on the PC." : {
+
+    },
+    "This PC can't measure speed, so the bitrate is estimated from how steady the connection is. Vibeshine PCs can measure it." : {
+
+    },
+    "This PC gets its own profile with this bitrate, so other PCs keep theirs." : {
 
     },
     "This can take up to a minute. %@" : {
@@ -1099,6 +1144,9 @@
 
     },
     "Upscaling" : {
+
+    },
+    "Use %@ Mbps" : {
 
     },
     "Use %lld fps" : {

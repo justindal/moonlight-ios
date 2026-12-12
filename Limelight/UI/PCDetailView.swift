@@ -11,6 +11,7 @@ struct PCDetailView: View {
     @State private var isTesting = false
     @State private var confirmsRemove = false
     @State private var testResult: AlertMessage?
+    @State private var testsConnection = false
 
     #if os(tvOS)
     private let columns = [GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 48, alignment: .top)]
@@ -98,6 +99,11 @@ struct PCDetailView: View {
                     }
                 }
                 .disabled(isTesting)
+                if host.isPaired && host.status == .online {
+                    Button("Test Connection Speed") {
+                        testsConnection = true
+                    }
+                }
             }
 
             if host.status == .online {
@@ -119,6 +125,9 @@ struct PCDetailView: View {
         .navigationTitle(host.name)
         #endif
         .inlineNavigationTitle()
+        .sheet(isPresented: $testsConnection) {
+            ConnectionTestView(hostID: hostID)
+        }
         .alert(item: $testResult) { result in
             Alert(title: Text(result.title), message: Text(result.message))
         }

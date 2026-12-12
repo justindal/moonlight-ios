@@ -339,6 +339,23 @@ final class SettingsStore {
         return Int(lowered)
     }
 
+    /// Sets the bitrate a PC streams with and returns the name of the profile that changed. A PC
+    /// on the default profile gets a copy named after it, so other PCs keep theirs.
+    func setBitrate(_ kbps: Int, hostID: String, hostName: String) -> String? {
+        refresh()
+        guard let host = host(withUUID: hostID), let current = host.streamProfile ?? defaultProfile else { return nil }
+        if let own = host.streamProfile {
+            update { own.bitrate = Int32(kbps) }
+            return own.name
+        }
+        let copy = addProfile(copying: current, named: hostName)
+        update {
+            copy.bitrate = Int32(kbps)
+            host.streamProfile = copy
+        }
+        return copy.name
+    }
+
     func host(withUUID uuid: String) -> Host? {
         hosts.first { $0.uuid == uuid }
     }
