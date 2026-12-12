@@ -40,17 +40,18 @@ struct StreamOverlayView: View {
                     .transition(.opacity)
             }
 
-            VStack(spacing: 8) {
-                if session.isMenuOpen {
-                    StreamMenu(session: session)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                } else if session.isHandleVisible {
-                    StreamHandle(session: session)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                Spacer(minLength: 0)
+            // The handle and menu live on the leading edge, away from the top edge where
+            // Notification Center and Control Center pull down
+            if session.isMenuOpen {
+                StreamMenu(session: session)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+            } else if session.isHandleVisible {
+                StreamHandle(session: session)
+                    .padding(.leading, 6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
             }
-            .padding(.top, 6)
 
             StatsHUD(session: session)
                 .opacity(session.isMenuOpen ? 0 : 1)
@@ -298,9 +299,9 @@ private struct StreamHandle: View {
         Button {
             session.openMenu()
         } label: {
-            Image(systemName: "chevron.compact.down")
+            Image(systemName: "chevron.compact.right")
                 .font(.system(size: 22, weight: .semibold))
-                .frame(width: 72, height: 30)
+                .frame(width: 30, height: 72)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

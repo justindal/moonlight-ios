@@ -105,7 +105,7 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
             }
         }
     }
-    /// The handle shows for a few seconds after the stream starts and when the top edge is touched.
+    /// The handle shows for a few seconds after the stream starts and when the leading edge is touched.
     private(set) var isHandleVisible = false
     @ObservationIgnored private var hideHandleTask: Task<Void, Never>?
 
@@ -370,9 +370,11 @@ private final class PassthroughView: UIView {
     weak var session: StreamSession?
     weak var hostingView: UIView?
 
-    /// The top strip that reveals the handle, and the handle's own hit area.
-    static let edgeHeight: CGFloat = 44
-    static let handleWidth: CGFloat = 160
+    /// The leading strip that reveals the handle
+    static let edgeWidth: CGFloat = 36
+    /// The handle's own hit area, a little larger than it's drawn (see StreamHandle)
+    static let handleHitWidth: CGFloat = 6 + 30 + 10
+    static let handleHitHeight: CGFloat = 72 + 20
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let session, let hit = super.hitTest(point, with: event) else { return nil }
@@ -382,12 +384,13 @@ private final class PassthroughView: UIView {
             return hit
         }
 
-        let nearTop = point.y < safeAreaInsets.top + Self.edgeHeight
-        let onHandle = nearTop && abs(point.x - bounds.midX) < Self.handleWidth / 2
+        let onHandle = point.x < safeAreaInsets.left + Self.handleHitWidth && abs(point.y - bounds.midY) < Self.handleHitHeight / 2
         if session.isHandleVisible && onHandle {
             return hit
         }
-        if nearTop {
+        // With on-screen controls, the D-pad sits near this edge, so only the edge swipe opens the menu there
+        let controlsShown = session.controlsMode != nil && session.controlsMode != .off
+        if point.x < safeAreaInsets.left + Self.edgeWidth && !controlsShown {
             // Show the handle, but let this touch reach the game
             DispatchQueue.main.async { session.revealHandle() }
         }
