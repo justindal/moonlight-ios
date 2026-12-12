@@ -6,11 +6,15 @@
 #import "SpatialAudioRenderer.h"
 
 #import <AVFoundation/AVFoundation.h>
+#import <QuartzCore/QuartzCore.h>
 
-// Audio queued beyond this is dropped, to keep latency low
-static const double kMaxQueuedMs = 60;
-// How far ahead of the clock the first sample plays
-static const double kStartDelayMs = 20;
+// A backstop only: Connection.m keeps the queue near its own target
+static const double kMaxQueuedMs = 250;
+// How far ahead of the clock playback starts again after running dry.
+// Connection.m adds its own cushion of silence in front.
+static const double kStartDelayMs = 5;
+// The clock not moving for this long while playing means the output is stuck
+static const double kStallSeconds = 1.0;
 
 @implementation SpatialAudioRenderer {
     AVSampleBufferAudioRenderer* _renderer;
@@ -20,6 +24,8 @@ static const double kStartDelayMs = 20;
     int _channels;
     CMTime _nextTime;
     BOOL _started;
+    CMTime _lastClock;
+    CFTimeInterval _lastClockChange;
 }
 
 + (BOOL)isSpatialAudioActive {
@@ -57,28 +63,13 @@ static const double kStartDelayMs = 20;
     asbd.mBytesPerFrame = 2 * channels;
     asbd.mBytesPerPacket = asbd.mBytesPerFrame;
 
-    // The stream's order: FL FR FC LFE BL BR, then SL SR for 7.1
-    AudioChannelLabel labels51[] = {
-        kAudioChannelLabel_Left, kAudioChannelLabel_Right, kAudioChannelLabel_Center,
-        kAudioChannelLabel_LFEScreen, kAudioChannelLabel_LeftSurround, kAudioChannelLabel_RightSurround,
-    };
-    AudioChannelLabel labels71[] = {
-        kAudioChannelLabel_Left, kAudioChannelLabel_Right, kAudioChannelLabel_Center,
-        kAudioChannelLabel_LFEScreen, kAudioChannelLabel_RearSurroundLeft, kAudioChannelLabel_RearSurroundRight,
-        kAudioChannelLabel_LeftSurround, kAudioChannelLabel_RightSurround,
-    };
-    AudioChannelLabel* labels = channels == 8 ? labels71 : labels51;
+    // The stream uses the Windows channel order, which the WAVE layouts describe:
+    // L R C LFE Ls Rs for 5.1, and L R C LFE Rls Rrs Ls Rs for 7.1
+    AudioChannelLayout layout = {0};
+    layout.mChannelLayoutTag = channels == 8 ? kAudioChannelLayoutTag_WAVE_7_1 : kAudioChannelLayoutTag_WAVE_5_1_A;
+    size_t layoutSize = sizeof(layout);
 
-    size_t layoutSize = offsetof(AudioChannelLayout, mChannelDescriptions) + channels * sizeof(AudioChannelDescription);
-    AudioChannelLayout* layout = calloc(1, layoutSize);
-    layout->mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelDescriptions;
-    layout->mNumberChannelDescriptions = channels;
-    for (int i = 0; i < channels; i++) {
-        layout->mChannelDescriptions[i].mChannelLabel = labels[i];
-    }
-
-    OSStatus status = CMAudioFormatDescriptionCreate(kCFAllocatorDefault, &asbd, layoutSize, layout, 0, NULL, NULL, &_format);
-    free(layout);
+    OSStatus status = CMAudioFormatDescriptionCreate(kCFAllocatorDefault, &asbd, layoutSize, &layout, 0, NULL, NULL, &_format);
     if (status != noErr) {
         return nil;
     }
@@ -152,7 +143,36 @@ static const double kStartDelayMs = 20;
     _nextTime = CMTimeAdd(_nextTime, CMTimeMake(frames, _sampleRate));
 }
 
+- (void)enqueueSilenceFrames:(int)frames {
+    if (frames <= 0) {
+        return;
+    }
+    short* silence = calloc((size_t)frames * _channels, sizeof(short));
+    if (silence != NULL) {
+        [self enqueueSamples:silence frames:frames];
+        free(silence);
+    }
+}
+
+- (BOOL)isFailing {
+    if (_renderer.status == AVQueuedSampleBufferRenderingStatusFailed) {
+        return YES;
+    }
+    if (!_started) {
+        return NO;
+    }
+    CMTime clock = _synchronizer.currentTime;
+    CFTimeInterval now = CACurrentMediaTime();
+    if (CMTimeCompare(clock, _lastClock) != 0 || _lastClockChange == 0) {
+        _lastClock = clock;
+        _lastClockChange = now;
+        return NO;
+    }
+    return now - _lastClockChange > kStallSeconds;
+}
+
 - (void)stop {
+    _lastClockChange = 0;
     [_synchronizer setRate:0];
     [_renderer stopRequestingMediaData];
     [_renderer flush];

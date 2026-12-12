@@ -26,6 +26,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)enqueueSamples:(const short*)samples frames:(int)frames;
 
+// Queues silence, to rebuild a cushion after running dry.
+- (void)enqueueSilenceFrames:(int)frames;
+
+// YES when the renderer failed or its clock stopped, so the caller should switch to another output.
+- (BOOL)isFailing;
+
 - (void)stop;
 
 @end
