@@ -261,7 +261,7 @@ final class SettingsStore {
         refresh()
         guard let current = streamingProfile(hostID: hostID, gameID: gameID) else { return nil }
         let target = kbps.map { Int32($0) } ?? Int32(Double(current.bitrate) * 0.7)
-        let lowered = Bitrate.steps.last { $0 <= target } ?? Bitrate.steps[0]
+        let lowered = Bitrate.allSteps.last { $0 <= target } ?? Bitrate.steps[0]
         guard lowered < current.bitrate else { return nil }
 
         if let own = gameProfile(for: gameID) {

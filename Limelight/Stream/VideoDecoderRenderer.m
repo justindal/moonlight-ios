@@ -9,6 +9,7 @@
 #import "VideoDecoderRenderer.h"
 #import "StreamView.h"
 #import "MetalVideoPresenter.h"
+#import "PyroWaveDecoder.h"
 
 #include <os/signpost.h>
 
@@ -36,6 +37,9 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     AVSampleBufferDisplayLayer* displayLayer;
     // Set when the Metal renderer is on. It replaces the display layer.
     MetalVideoPresenter* metalPresenter;
+    // Set for PyroWave streams, which only the Metal renderer can show
+    PyroWaveDecoder* pyroWave;
+    BOOL pyroWaveShown;
     AVSampleBufferVideoRenderer* videoRenderer;
     int videoFormat;
     int frameRate;
@@ -122,12 +126,13 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     return self;
 }
 
-- (void)setupWithVideoFormat:(int)videoFormat width:(int)videoWidth height:(int)videoHeight frameRate:(int)frameRate
+- (BOOL)setupWithVideoFormat:(int)videoFormat width:(int)videoWidth height:(int)videoHeight frameRate:(int)frameRate
 {
     self->videoFormat = videoFormat;
     self->frameRate = frameRate;
+    BOOL isPyroWave = (videoFormat & VIDEO_FORMAT_MASK_PYROWAVE) != 0;
     
-    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"metalRenderer"]) {
+    if (isPyroWave || [[NSUserDefaults standardUserDefaults] boolForKey:@"metalRenderer"]) {
         BOOL upscaling = [[NSUserDefaults standardUserDefaults] boolForKey:@"metalUpscaling"];
         void (^attach)(void) = ^{
             self->metalPresenter = [[MetalVideoPresenter alloc] initWithFrameRate:frameRate upscaling:upscaling];
@@ -151,6 +156,18 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
             dispatch_sync(dispatch_get_main_queue(), attach);
         }
     }
+    
+    if (isPyroWave) {
+        if (metalPresenter != nil) {
+            pyroWave = [[PyroWaveDecoder alloc] initWithPresenter:metalPresenter width:videoWidth height:videoHeight
+                                                        chroma444:(videoFormat & VIDEO_FORMAT_PYROWAVE_444) != 0];
+        }
+        if (pyroWave == nil) {
+            Log(LOG_E, @"Can't decode the PyroWave stream on this device");
+            return NO;
+        }
+    }
+    return YES;
 }
 
 - (void)start
@@ -551,6 +568,19 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
 - (int)submitDecodeBuffer:(unsigned char *)data length:(int)length bufferType:(int)bufferType decodeUnit:(PDECODE_UNIT)du
 {
     OSStatus status;
+    
+    if (pyroWave != nil) {
+        BOOL decoding = [pyroWave decodeFrame:data length:length];
+        free(data);
+        if (decoding && !pyroWaveShown) {
+            pyroWaveShown = YES;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self->_callbacks videoContentShown];
+            });
+        }
+        // The host ignores IDR requests for PyroWave, since every frame is one
+        return DR_OK;
+    }
     
     // Construct a new format description object each time we receive an IDR frame
     if (du->frameType == FRAME_TYPE_IDR) {

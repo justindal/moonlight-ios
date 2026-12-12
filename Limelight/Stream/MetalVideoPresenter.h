@@ -8,6 +8,7 @@
 
 @import AVFoundation;
 @import QuartzCore;
+@import Metal;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -19,8 +20,13 @@ NS_ASSUME_NONNULL_BEGIN
 // Sized and positioned by StreamView like the system video layer
 @property (nonatomic, readonly) CAMetalLayer* layer;
 
+@property (nonatomic, readonly) id<MTLDevice> device;
+
 // Decodes the frame. Returns NO when the decoder needs a new IDR frame.
 - (BOOL)decodeSampleBuffer:(CMSampleBufferRef)sampleBuffer;
+
+// Shows a frame decoded elsewhere, such as by the PyroWave decoder. Any thread.
+- (void)showFrame:(CVPixelBufferRef)frame decodeTicks:(uint64_t)ticks;
 
 // HDR10 metadata in the same big-endian layout as the format description extensions
 - (void)setMasteringDisplayColorVolume:(nullable NSData*)mdcv contentLightLevel:(nullable NSData*)cll;

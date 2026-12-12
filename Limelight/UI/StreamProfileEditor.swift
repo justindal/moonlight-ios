@@ -157,6 +157,8 @@ struct StreamProfileEditor: View {
                 Text("From 10 up to this screen's \(max(60, device.maximumFramesPerSecond)) Hz. Some PCs and games don't support every rate.")
             } else if showsCustomResolution {
                 Text("The PC won't switch to a custom resolution by itself; set it on the PC while in game. [Learn more](https://moonlight-stream.org/custom-resolution)")
+            } else if profile.preferredCodec == CodecPreference.pyroWave.rawValue {
+                Text("PyroWave needs a Vibeshine PC and a wired network with hundreds of Mbps to spare. Other PCs use HEVC or H.264. It streams in SDR.")
             } else if !device.supportsHDR {
                 Text("This device can't play HDR video.")
             }
@@ -205,7 +207,12 @@ struct StreamProfileEditor: View {
         Binding {
             CodecPreference(rawValue: profile.preferredCodec) ?? .automatic
         } set: {
+            let wasPyroWave = profile.preferredCodec == CodecPreference.pyroWave.rawValue
             profile.preferredCodec = $0.rawValue
+            if wasPyroWave != ($0 == .pyroWave) {
+                // PyroWave's bitrates are out of the other codecs' range, and theirs are too low for it
+                profile.bitrate = recommendedBitrate
+            }
         }
     }
 
@@ -225,14 +232,19 @@ struct StreamProfileEditor: View {
     // MARK: Bitrate
 
     private var recommendedBitrate: Int32 {
-        Bitrate.recommended(width: Int(profile.width), height: Int(profile.height), fps: Int(profile.framerate))
+        Bitrate.recommended(width: Int(profile.width), height: Int(profile.height), fps: Int(profile.framerate),
+                            codec: CodecPreference(rawValue: profile.preferredCodec) ?? .automatic)
+    }
+
+    private var bitrateSteps: [Int32] {
+        Bitrate.steps(for: CodecPreference(rawValue: profile.preferredCodec) ?? .automatic)
     }
 
     private var bitrateStep: Binding<Double> {
         Binding {
-            Double(Bitrate.stepIndex(for: profile.bitrate))
+            Double(Bitrate.stepIndex(for: profile.bitrate, in: bitrateSteps))
         } set: {
-            profile.bitrate = Bitrate.steps[Int($0.rounded())]
+            profile.bitrate = bitrateSteps[Int($0.rounded())]
         }
     }
 
@@ -241,7 +253,7 @@ struct StreamProfileEditor: View {
             #if os(tvOS)
             // tvOS has no slider, and a row can hold only one focusable control
             Picker("Bitrate", selection: $profile.bitrate) {
-                ForEach(Bitrate.steps, id: \.self) { step in
+                ForEach(bitrateSteps, id: \.self) { step in
                     Text("\(Bitrate.formatted(step)) Mbps").tag(step)
                 }
             }
@@ -276,12 +288,12 @@ struct StreamProfileEditor: View {
                 }
                 .animation(.snappy, value: profile.bitrate)
 
-                Slider(value: bitrateStep, in: 0...Double(Bitrate.steps.count - 1)) {
+                Slider(value: bitrateStep, in: 0...Double(bitrateSteps.count - 1)) {
                     Text("Bitrate")
                 } minimumValueLabel: {
-                    Text(Bitrate.formatted(Bitrate.steps[0]))
+                    Text(Bitrate.formatted(bitrateSteps[0]))
                 } maximumValueLabel: {
-                    Text(Bitrate.formatted(Bitrate.steps[Bitrate.steps.count - 1]))
+                    Text(Bitrate.formatted(bitrateSteps[bitrateSteps.count - 1]))
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)

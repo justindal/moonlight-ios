@@ -6,6 +6,7 @@ import VideoToolbox
 struct DeviceCapabilities {
     let supportsHEVC: Bool
     let supportsAV1: Bool
+    let supportsPyroWave: Bool
     let supportsHDR: Bool
     let maximumFramesPerSecond: Int
     /// The display's native size in pixels, landscape.
@@ -20,6 +21,7 @@ struct DeviceCapabilities {
         return DeviceCapabilities(
             supportsHEVC: hevc,
             supportsAV1: VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1),
+            supportsPyroWave: PyroWaveDecoder.isSupported(),
             supportsHDR: hevc && AVPlayer.eligibleForHDRPlayback,
             maximumFramesPerSecond: screen?.maximumFramesPerSecond ?? 60,
             displaySize: (Int(max(native.width, native.height)), Int(min(native.width, native.height)))
@@ -69,7 +71,7 @@ enum ResolutionPreset: Hashable, CaseIterable {
 
 /// Matches the CODEC_PREF values in TemporarySettings.h.
 enum CodecPreference: Int32, CaseIterable, Identifiable {
-    case automatic = 0, h264 = 1, hevc = 2, av1 = 3
+    case automatic = 0, h264 = 1, hevc = 2, av1 = 3, pyroWave = 4
 
     var id: Int32 { rawValue }
 
@@ -79,6 +81,7 @@ enum CodecPreference: Int32, CaseIterable, Identifiable {
         case .h264: "H.264"
         case .hevc: "HEVC"
         case .av1: "AV1"
+        case .pyroWave: "PyroWave"
         }
     }
 
@@ -87,6 +90,7 @@ enum CodecPreference: Int32, CaseIterable, Identifiable {
         case .automatic, .h264: true
         case .hevc: device.supportsHEVC
         case .av1: device.supportsAV1
+        case .pyroWave: device.supportsPyroWave
         }
     }
 }
@@ -129,12 +133,26 @@ enum Bitrate {
         120000, 150000,
     ]
 
-    static func stepIndex(for kbps: Int32) -> Int {
+    /// The usual notches plus PyroWave's. PyroWave codes every frame on its own, so it needs far more.
+    static let allSteps: [Int32] = steps + [200000, 250000, 300000, 400000, 500000, 600000, 800000, 1000000]
+
+    static func steps(for codec: CodecPreference) -> [Int32] {
+        codec == .pyroWave ? allSteps : steps
+    }
+
+    static func stepIndex(for kbps: Int32, in steps: [Int32] = steps) -> Int {
         steps.firstIndex { kbps <= $0 } ?? steps.count - 1
     }
 
-    /// The default bitrate for a resolution and frame rate, from Moonlight Qt's streamingpreferences.cpp.
-    static func recommended(width: Int, height: Int, fps: Int) -> Int32 {
+    /// The default bitrate for a resolution, frame rate and codec. For the usual codecs it follows
+    /// Moonlight Qt's streamingpreferences.cpp. For PyroWave it follows the codec author's guide:
+    /// about 220 Mbps for 1080p60 and 290 Mbps above that, growing with the frame rate.
+    static func recommended(width: Int, height: Int, fps: Int, codec: CodecPreference = .automatic) -> Int32 {
+        if codec == .pyroWave {
+            let base: Double = width * height <= 1920 * 1080 ? 220_000 : 290_000
+            return Int32((base * Double(fps) / 60 / 10_000).rounded() * 10_000)
+        }
+
         // Bitrate doesn't scale linearly beyond 60 FPS
         let frameRateFactor = (fps <= 60 ? Double(fps) : (Double(fps) / 60).squareRoot() * 60) / 30
         let table: [(pixels: Double, factor: Double)] = [

@@ -57,7 +57,6 @@ typedef struct {
 @end
 
 @implementation MetalVideoPresenter {
-    id<MTLDevice> _device;
     id<MTLCommandQueue> _queue;
     id<MTLRenderPipelineState> _pipelines[2]; // SDR, HDR
     CVMetalTextureCacheRef _textureCache;
@@ -292,13 +291,18 @@ static OSType outputPixelFormat(CMVideoFormatDescriptionRef format)
         return;
     }
 
+    [self showFrame:imageBuffer decodeTicks:ticks];
+}
+
+- (void)showFrame:(CVPixelBufferRef)frame decodeTicks:(uint64_t)ticks
+{
     atomic_fetch_add(&_decodeTicks, ticks);
     atomic_fetch_add(&_decodedFrames, 1);
     
-    CVPixelBufferRetain(imageBuffer);
+    CVPixelBufferRetain(frame);
     os_unfair_lock_lock(&_mailboxLock);
     CVPixelBufferRef dropped = _pendingFrame;
-    _pendingFrame = imageBuffer;
+    _pendingFrame = frame;
     os_unfair_lock_unlock(&_mailboxLock);
     if (dropped != NULL) {
         // A newer frame arrived before the screen showed this one

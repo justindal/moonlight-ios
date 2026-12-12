@@ -24,3 +24,4 @@
 #import "StreamOverlay.h"
 #import "MoonlightNetworkTest.h"
 #import "SpatialAudioRenderer.h"
+#import "PyroWaveDecoder.h"

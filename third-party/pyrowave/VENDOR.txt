@@ -1,0 +1,9 @@
+PyroWave Metal decoder, from https://github.com/Themaister/pyrowave (metal/)
+Commit: a32b05e03d70826b19d4d11ff74fe166ed74371b
+License: MIT, see LICENSE
+
+Only the decoder sources are copied; pyrowave_encoder.mm is left out.
+
+Vibeshine hosts advertise bitstream 186f0393. The bitstream was frozen as v1
+on 2026-10-03 and pyrowave_bitstream.{hpp,cpp} are unchanged between that
+commit and this one, so the newer Metal port with its shader fixes decodes it.

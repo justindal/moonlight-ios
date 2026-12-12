@@ -11,6 +11,7 @@
 #import "TemporarySettings.h"
 #import "ControllerSupport.h"
 #import "StreamFrameViewController.h"
+#import "PyroWaveDecoder.h"
 
 #import <AVFoundation/AVFoundation.h>
 #import <VideoToolbox/VideoToolbox.h>
@@ -130,6 +131,16 @@ static BOOL canDecodeHevc444(void) {
     config.serverCodecModeSupport = app.host.serverCodecModeSupport;
     
     switch (streamSettings.preferredCodec) {
+        case CODEC_PREF_PYROWAVE:
+            // Only Vibeshine hosts offer it. Others fall back to the usual codecs below.
+            if ([PyroWaveDecoder isSupported]) {
+                config.supportedVideoFormats |= VIDEO_FORMAT_PYROWAVE;
+                if ([[NSUserDefaults standardUserDefaults] boolForKey:@"enableYUV444"]) {
+                    config.supportedVideoFormats |= VIDEO_FORMAT_PYROWAVE_444;
+                }
+            }
+            // Fall-through
+            
         case CODEC_PREF_AV1:
 #if defined(__IPHONE_16_0) || defined(__TVOS_16_0)
             if (VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)) {
