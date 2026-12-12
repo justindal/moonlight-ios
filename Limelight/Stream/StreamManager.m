@@ -26,6 +26,7 @@
     UIView* _renderView;
     id<ConnectionCallbacks> _callbacks;
     Connection* _connection;
+    VideoDecoderRenderer* _renderer;
 }
 
 - (id) initWithConfig:(StreamConfiguration*)config renderView:(UIView*)view connectionCallbacks:(id<ConnectionCallbacks>)callbacks {
@@ -77,6 +78,10 @@
         }
     }
     
+    HostFeatures* features = [[HostFeatures alloc] initWithConfig:_config];
+    [features probeWithServerInfo:serverInfoResp];
+    _hostFeatures = features;
+
     // Populate the config's version fields from serverinfo
     _config.appVersion = appversion;
     _config.gfeVersion = gfeVersion;
@@ -100,7 +105,7 @@
     
     // Initializing the renderer must be done on the main thread
     dispatch_async(dispatch_get_main_queue(), ^{
-        VideoDecoderRenderer* renderer = [[VideoDecoderRenderer alloc] initWithView:self->_renderView callbacks:self->_callbacks streamAspectRatio:(float)self->_config.width / (float)self->_config.height useFramePacing:self->_config.useFramePacing];
+        VideoDecoderRenderer* renderer = self->_renderer = [[VideoDecoderRenderer alloc] initWithView:self->_renderView callbacks:self->_callbacks streamAspectRatio:(float)self->_config.width / (float)self->_config.height useFramePacing:self->_config.useFramePacing];
         self->_connection = [[Connection alloc] initWithConfig:self->_config renderer:renderer connectionCallbacks:self->_callbacks];
         NSOperationQueue* opQueue = [[NSOperationQueue alloc] init];
         [opQueue addOperation:self->_connection];
@@ -110,6 +115,11 @@
 - (void) stopStream
 {
     [_connection terminate];
+}
+
+- (void) removeVideo
+{
+    [_renderer removeFromView];
 }
 
 - (BOOL) launchApp:(HttpManager*)hMan receiveSessionUrl:(NSString**)sessionUrl {
@@ -154,9 +164,8 @@
         return StreamProblemCauseNetwork;
     }
 
-    float interval = stats.endTime - stats.startTime;
     double frameTimeMs = 1000.0 / MAX(_config.frameRate, 1);
-    double droppedPercent = interval > 0 ? stats.networkDroppedFrames / interval : 0;
+    double droppedPercent = 100.0 * stats.networkDroppedFrames / stats.totalFrames;
 
     // Lost frames point at the network, whatever else is slow
     if (droppedPercent >= 2) {

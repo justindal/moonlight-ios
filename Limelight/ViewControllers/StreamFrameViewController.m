@@ -13,6 +13,8 @@
 #import "StreamManager.h"
 #import "ControllerSupport.h"
 #import "DataManager.h"
+#import "AdaptiveBitrate.h"
+#import <Network/Network.h>
 
 #if !TARGET_OS_TV
 #import "Moonlight-Swift.h"
@@ -38,10 +40,10 @@
 @end
 
 #if TARGET_OS_TV
-@interface StreamFrameViewController () <StreamOverlayActions>
+@interface StreamFrameViewController () <StreamOverlayActions, AdaptiveBitrateDelegate>
 @end
 #else
-@interface StreamFrameViewController () <StreamOverlayActions, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate>
+@interface StreamFrameViewController () <StreamOverlayActions, AdaptiveBitrateDelegate, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate>
 @end
 #endif
 
@@ -63,6 +65,22 @@
     UIScrollView *_scrollView;
     BOOL _userIsInteracting;
     CGSize _keyboardSize;
+
+    // Set once the user or the app ends the stream, so its teardown isn't reported as an error
+    BOOL _leaving;
+    // Reconnecting after a dropout, a network change or a bitrate change
+    BOOL _connectedOnce;
+    BOOL _restarting;
+    int _restartAttempts;
+    // The stream before a restart, whose last frame stays up until the new one has video
+    StreamManager *_retiredStreamMan;
+    AdaptiveBitrate *_adaptiveBitrate;
+    nw_path_monitor_t _pathMonitor;
+    BOOL _pathSatisfied;
+    BOOL _pathKnown;
+    nw_interface_type_t _pathInterface;
+    BOOL _restartWaitingForNetwork;
+    BOOL _videoShownOnce;
     
 #if !TARGET_OS_TV
     // Keeps the stream running in a floating window when leaving the app
@@ -189,11 +207,9 @@
     _tipLabel.textAlignment = NSTextAlignmentCenter;
     _tipLabel.center = CGPointMake(self.view.frame.size.width / 2, self.view.frame.size.height * 0.9);
     
-    _streamMan = [[StreamManager alloc] initWithConfig:self.streamConfig
-                                            renderView:_streamView
-                                   connectionCallbacks:self];
-    NSOperationQueue* opQueue = [[NSOperationQueue alloc] init];
-    [opQueue addOperation:_streamMan];
+    [self startStreamManager];
+    _adaptiveBitrate = [[AdaptiveBitrate alloc] initWithBitrate:self.streamConfig.bitRate delegate:self];
+    [self startWatchingNetwork];
     
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(applicationWillResignActive:)
@@ -298,6 +314,8 @@
         [_controllerSupport cleanup];
         [UIApplication sharedApplication].idleTimerDisabled = NO;
         [_streamMan stopStream];
+        [self stopWatchingNetwork];
+        [_adaptiveBitrate stop];
         if (_inactivityTimer != nil) {
             [_inactivityTimer invalidate];
             _inactivityTimer = nil;
@@ -398,6 +416,12 @@
 }
 
 - (void) returnToMainFrame {
+    // Stop right away: a game quit from the menu would otherwise end the
+    // connection on the host first, which looks like a dropped connection
+    _leaving = YES;
+    [_streamMan stopStream];
+    [_adaptiveBitrate stop];
+
 #if !TARGET_OS_TV
     [self tearDownPictureInPicture];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:ExternalDisplayDidChangeNotification object:nil];
@@ -502,6 +526,17 @@
 - (void) connectionStarted {
     Log(LOG_I, @"Connection started");
     dispatch_async(dispatch_get_main_queue(), ^{
+        self->_connectedOnce = YES;
+        self->_adaptiveBitrate.hostFeatures = self->_streamMan.hostFeatures;
+        if (self->_restarting) {
+            self->_restarting = NO;
+            self->_restartAttempts = 0;
+            [self->_adaptiveBitrate restartedAt:self.streamConfig.bitRate];
+            [self->_controllerSupport connectionRestarted];
+            [self.overlay reconnectingChanged:NO];
+            return;
+        }
+
         // Leave the spinner spinning until it's obscured by
         // the first frame of video.
         self->_stageLabel.hidden = YES;
@@ -525,6 +560,20 @@
 
 - (void)connectionTerminated:(int)errorCode {
     Log(LOG_I, @"Connection terminated: %d", errorCode);
+
+    if (_leaving) {
+        return;
+    }
+
+    if (errorCode != ML_ERROR_GRACEFUL_TERMINATION) {
+        __block BOOL reconnecting = NO;
+        dispatch_sync(dispatch_get_main_queue(), ^{
+            reconnecting = [self restartStreamAfterFailure];
+        });
+        if (reconnecting) {
+            return;
+        }
+    }
     
     unsigned int portFlags = LiGetPortFlagsFromTerminationErrorCode(errorCode);
     unsigned int portTestResults = LiTestClientConnectivity(CONN_TEST_SERVER, 443, portFlags);
@@ -641,6 +690,15 @@
 
 - (void) stageFailed:(const char*)stageName withError:(int)errorCode portTestFlags:(int)portTestFlags {
     Log(LOG_I, @"Stage %s failed: %d", stageName, errorCode);
+
+    __block BOOL reconnecting = NO;
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        reconnecting = self->_restarting && [self restartStreamAfterFailure];
+    });
+    if (reconnecting) {
+        [_streamMan stopStream];
+        return;
+    }
     
     unsigned int portTestResults = LiTestClientConnectivity(CONN_TEST_SERVER, 443, portTestFlags);
 
@@ -678,6 +736,15 @@
 
 - (void) launchFailed:(NSString*)message {
     Log(LOG_I, @"Launch failed: %@", message);
+
+    __block BOOL reconnecting = NO;
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        // The host may still hold the dropped session for a few seconds
+        reconnecting = self->_restarting && [self restartStreamAfterFailure];
+    });
+    if (reconnecting) {
+        return;
+    }
     
     dispatch_async(dispatch_get_main_queue(), ^{
         // Allow the display to go to sleep now
@@ -732,8 +799,12 @@
 - (void)connectionStatusUpdate:(int)status {
     Log(LOG_W, @"Connection status update: %d", status);
     
+    StreamProblemCause cause = status == CONN_STATUS_POOR ? [self->_streamMan likelyProblemCause] : StreamProblemCauseNetwork;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self->_adaptiveBitrate connectionPoor:status == CONN_STATUS_POOR fromNetwork:cause == StreamProblemCauseNetwork];
+    });
+
     if (self.overlay != nil) {
-        StreamProblemCause cause = status == CONN_STATUS_POOR ? [self->_streamMan likelyProblemCause] : StreamProblemCauseNetwork;
         dispatch_async(dispatch_get_main_queue(), ^{
             [self.overlay connectionQualityChanged:status == CONN_STATUS_POOR cause:cause];
         });
@@ -800,6 +871,13 @@
 }
 
 - (void) videoContentShown {
+    [_retiredStreamMan removeVideo];
+    _retiredStreamMan = nil;
+    // This runs on every keyframe
+    if (_videoShownOnce) {
+        return;
+    }
+    _videoShownOnce = YES;
     [_spinner stopAnimating];
     [self.view setBackgroundColor:[UIColor blackColor]];
     [self.overlay videoContentShown];
@@ -808,6 +886,128 @@
     [self updateExternalDisplay];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateExternalDisplay) name:ExternalDisplayDidChangeNotification object:nil];
 #endif
+}
+
+#pragma mark - Restarting the stream
+
+- (void)startStreamManager {
+    _streamMan = [[StreamManager alloc] initWithConfig:self.streamConfig
+                                            renderView:_streamView
+                                   connectionCallbacks:self];
+    NSOperationQueue* opQueue = [[NSOperationQueue alloc] init];
+    [opQueue addOperation:_streamMan];
+}
+
+// Starts the stream again with the same settings. The game keeps running on the PC.
+- (void)restartStreamAfter:(NSTimeInterval)delay {
+    if (!_restarting) {
+        _restarting = YES;
+        [self.overlay reconnectingChanged:YES];
+    }
+    _restartAttempts++;
+
+    // Keep the old stream's last frame up until the new one has video
+    if (_retiredStreamMan == nil) {
+        _retiredStreamMan = _streamMan;
+    }
+    else {
+        [_streamMan removeVideo];
+    }
+    [_streamMan stopStream];
+    _streamMan = nil;
+
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (self->_leaving) {
+            return;
+        }
+        if (!self->_pathSatisfied) {
+            // Try again once there's a network
+            self->_restartWaitingForNetwork = YES;
+            return;
+        }
+        [self startStreamManager];
+    });
+}
+
+// Main thread. Returns NO when the stream should end with an error instead.
+- (BOOL)restartStreamAfterFailure {
+    // About 30 seconds in all, which also covers the host holding on to the dropped session
+    static const NSTimeInterval delays[] = { 1, 2, 4, 8, 8, 8 };
+    static const int maxAttempts = sizeof(delays) / sizeof(delays[0]);
+
+    if (_leaving || !_connectedOnce || _restartAttempts >= maxAttempts) {
+        return NO;
+    }
+    Log(LOG_I, @"Reconnecting, attempt %d", _restartAttempts + 1);
+    [self restartStreamAfter:delays[_restartAttempts]];
+    return YES;
+}
+
+- (void)startWatchingNetwork {
+    _pathSatisfied = YES;
+    _pathMonitor = nw_path_monitor_create();
+    nw_path_monitor_set_queue(_pathMonitor, dispatch_get_main_queue());
+    __weak typeof(self) weakSelf = self;
+    nw_path_monitor_set_update_handler(_pathMonitor, ^(nw_path_t path) {
+        [weakSelf networkPathChanged:path];
+    });
+    nw_path_monitor_start(_pathMonitor);
+}
+
+- (void)stopWatchingNetwork {
+    if (_pathMonitor != nil) {
+        nw_path_monitor_cancel(_pathMonitor);
+        _pathMonitor = nil;
+    }
+}
+
+- (void)networkPathChanged:(nw_path_t)path {
+    BOOL satisfied = nw_path_get_status(path) == nw_path_status_satisfied;
+    const nw_interface_type_t types[] = { nw_interface_type_wired, nw_interface_type_wifi, nw_interface_type_cellular };
+    nw_interface_type_t interface = nw_interface_type_other;
+    for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+        if (nw_path_uses_interface_type(path, types[i])) {
+            interface = types[i];
+            break;
+        }
+    }
+
+    BOOL interfaceChanged = _pathKnown && _pathSatisfied && satisfied && interface != _pathInterface;
+    _pathKnown = YES;
+    _pathSatisfied = satisfied;
+    _pathInterface = interface;
+
+    if (_leaving || !satisfied) {
+        return;
+    }
+    if (_restartWaitingForNetwork) {
+        _restartWaitingForNetwork = NO;
+        [self startStreamManager];
+    }
+    else if (interfaceChanged && _connectedOnce && !_restarting) {
+        // The stream's packets still go to the old address, so start over on the new network
+        Log(LOG_I, @"Network changed, reconnecting");
+        _restartAttempts = 0;
+        [self restartStreamAfter:0];
+    }
+}
+
+#pragma mark - AdaptiveBitrateDelegate
+
+- (void)adaptiveBitrateChanged:(int)kbps {
+    self.streamConfig.bitRate = kbps;
+    [self.overlay bitrateChanged:kbps];
+}
+
+- (void)adaptiveBitrateNeedsRestartAt:(int)kbps {
+    if (_leaving || _restarting) {
+        return;
+    }
+    Log(LOG_I, @"Restarting the stream at %d kbps", kbps);
+    self.streamConfig.bitRate = kbps;
+    [self.overlay bitrateChanged:kbps];
+    _restartAttempts = 0;
+    [self restartStreamAfter:0];
 }
 
 #if !TARGET_OS_TV
@@ -984,11 +1184,54 @@
     [_streamView toggleKeyboard];
 }
 
-- (void)sendText:(NSString*)text {
+- (void)typeText:(NSString*)text {
     const char* utf8 = [text UTF8String];
     if (utf8 != NULL) {
         LiSendUtf8TextEvent(utf8, (unsigned int)strlen(utf8));
     }
+}
+
+- (void)pasteClipboard {
+#if !TARGET_OS_TV
+    NSString* text = UIPasteboard.generalPasteboard.string;
+    if (text.length == 0) {
+        return;
+    }
+    HostFeatures* features = _streamMan.hostFeatures;
+    if (!features.canSendClipboard) {
+        [self typeText:text];
+        return;
+    }
+    // Hosts with clipboard sync take the text whole and paste it, which keeps line breaks
+    // and characters typing can't reach
+    [features sendClipboardText:text completion:^(BOOL sent) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (sent) {
+                [self sendKeyCombo:@[@0xA2, @0x56]]; // Left Ctrl, V
+            }
+            else {
+                [self typeText:text];
+            }
+        });
+    }];
+#endif
+}
+
+- (BOOL)canCopyHostClipboard {
+    return _streamMan.hostFeatures.canReadClipboard;
+}
+
+- (void)copyHostClipboard {
+#if !TARGET_OS_TV
+    [_streamMan.hostFeatures readClipboardText:^(NSString* text) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (text.length > 0) {
+                UIPasteboard.generalPasteboard.string = text;
+            }
+            [self.overlay hostClipboardCopied:text.length > 0];
+        });
+    }];
+#endif
 }
 
 - (void)sendKeyCombo:(NSArray<NSNumber*>*)keyCodes {
@@ -1091,12 +1334,7 @@
 }
 
 - (void)pasteShortcutPressed {
-#if !TARGET_OS_TV
-    NSString* text = UIPasteboard.generalPasteboard.string;
-    if (text.length > 0) {
-        [self sendText:text];
-    }
-#endif
+    [self pasteClipboard];
 }
 
 - (void) streamExitRequested {

@@ -79,7 +79,8 @@ final class HostStore: NSObject {
     /// The name of the stream profile a PC uses, for the stream menu.
     @ObservationIgnored var profileName: ((GameItem) -> String?)?
     /// Lowers the bitrate a game streams with, for next time. Returns the new bitrate in kbps.
-    @ObservationIgnored var lowerBitrate: ((GameItem) -> Int?)?
+    /// Lowers one game's bitrate for next time, to the kbps given or about 70%, and returns the new one.
+    @ObservationIgnored var lowerBitrate: ((GameItem, Int?) -> Int?)?
     /// Bumped when a stream ends, so its PC's page shows how it went.
     private(set) var lastStreamEnded = Date.distantPast
     /// A game whose options sheet is showing.
@@ -783,8 +784,8 @@ final class HostStore: NSObject {
         session.onWake = { [weak self] in
             self?.wake(game.hostID)
         }
-        session.onLowerBitrate = { [weak self] in
-            self?.lowerBitrate?(game)
+        session.onLowerBitrate = { [weak self] kbps in
+            self?.lowerBitrate?(game, kbps)
         }
         session.onEndedWithError = { [weak self] title, message in
             self?.banner = AlertMessage(title: title, message: message)

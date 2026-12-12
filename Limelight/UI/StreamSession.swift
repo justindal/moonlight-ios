@@ -57,8 +57,20 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
     private(set) var poorCount = 0
     /// The bitrate the next stream will use, once the user lowered it from the banner.
     private(set) var loweredBitrateKbps: Int?
-    /// Lowers the profile's bitrate for next time and returns the new one, in kbps.
-    @ObservationIgnored var onLowerBitrate: (() -> Int?)?
+    /// Lowers this game's bitrate for next time, to the kbps given or about 70%, and returns the new one.
+    @ObservationIgnored var onLowerBitrate: ((Int?) -> Int?)?
+    /// The bitrate in use now, in kbps. Lower than the profile's after the stream adapted to the network.
+    private(set) var bitrateKbps: Int
+    /// True for a few seconds after the bitrate changed, so the banner can say so.
+    private(set) var bitrateJustChanged = false
+    @ObservationIgnored private var bitrateNoticeTask: Task<Void, Never>?
+    /// The stream dropped and is starting again.
+    private(set) var isReconnecting = false
+    /// Whether the host lets this device read its clipboard.
+    private(set) var canCopyFromPC = false
+    /// A short note after copying from the PC.
+    private(set) var clipboardNote: String?
+    @ObservationIgnored private var clipboardNoteTask: Task<Void, Never>?
     @ObservationIgnored private var poorSince: Date?
     @ObservationIgnored private var poorDuration: TimeInterval = 0
     @ObservationIgnored private var causeCounts: [StreamProblemCause: Int] = [:]
@@ -119,6 +131,7 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
 
     init(info: Info, showsStats: Bool) {
         self.info = info
+        self.bitrateKbps = info.bitrateKbps
         self.statsMode = showsStats ? .compact : .off
         super.init()
     }
@@ -167,6 +180,32 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
         statsText = text
     }
 
+    func reconnectingChanged(_ reconnecting: Bool) {
+        withAnimation { isReconnecting = reconnecting }
+        if reconnecting { closeMenu() }
+    }
+
+    func bitrateChanged(_ kbps: Int32) {
+        withAnimation { bitrateKbps = Int(kbps) }
+        withAnimation { bitrateJustChanged = true }
+        bitrateNoticeTask?.cancel()
+        bitrateNoticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled else { return }
+            withAnimation { self?.bitrateJustChanged = false }
+        }
+    }
+
+    func hostClipboardCopied(_ copied: Bool) {
+        withAnimation { clipboardNote = copied ? String(localized: "Copied from PC") : String(localized: "The PC's clipboard has no text") }
+        clipboardNoteTask?.cancel()
+        clipboardNoteTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            withAnimation { self?.clipboardNote = nil }
+        }
+    }
+
     func connectionQualityChanged(_ poor: Bool, cause: StreamProblemCause) {
         if poor, !isConnectionPoor {
             poorCount += 1
@@ -181,7 +220,9 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
     }
 
     func lowerBitrateNextTime() {
-        guard let kbps = onLowerBitrate?() else { return }
+        // Keep what the stream settled on, when it already adapted
+        let adapted = bitrateKbps < info.bitrateKbps ? bitrateKbps : nil
+        guard let kbps = onLowerBitrate?(adapted) else { return }
         withAnimation { loweredBitrateKbps = kbps }
     }
 
@@ -209,9 +250,12 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
     }
 
     func openMenu() {
-        guard phase == .streaming else { return }
+        guard phase == .streaming, !isReconnecting else { return }
         StreamMenuTip().invalidate(reason: .actionPerformed)
-        if let actions { touchMode = actions.touchMode() }
+        if let actions {
+            touchMode = actions.touchMode()
+            canCopyFromPC = actions.canCopyHostClipboard()
+        }
         refreshControlsMode()
         withAnimation(.spring(duration: 0.35)) { isMenuOpen = true }
         #if os(iOS)
@@ -288,11 +332,12 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
 
     func pasteClipboard() {
         closeMenu()
-        #if os(iOS)
-        if let text = UIPasteboard.general.string, !text.isEmpty {
-            actions?.sendText(text)
-        }
-        #endif
+        actions?.pasteClipboard()
+    }
+
+    func copyFromPC() {
+        closeMenu()
+        actions?.copyHostClipboard()
     }
 
     func send(_ key: SpecialKey) {

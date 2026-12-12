@@ -247,14 +247,23 @@ final class SettingsStore {
 
     private static let gameProfilesKey = "gameProfiles"
 
-    /// Lowers the bitrate of the profile a game streams with to about 70%, and returns the new bitrate in kbps.
-    func lowerBitrate(hostID: String, gameID: String) -> Int? {
+    /// Lowers the bitrate one game streams with, and returns the new bitrate in kbps. Other games
+    /// and PCs keep theirs: a game without a profile of its own gets a copy of the one it used.
+    /// - Parameter kbps: The bitrate to use, such as one the stream already settled on. About 70% when nil.
+    func lowerBitrate(hostID: String, gameID: String, gameName: String, to kbps: Int?) -> Int? {
         refresh()
-        guard let profile = streamingProfile(hostID: hostID, gameID: gameID) else { return nil }
-        let target = Int32(Double(profile.bitrate) * 0.7)
+        guard let current = streamingProfile(hostID: hostID, gameID: gameID) else { return nil }
+        let target = kbps.map { Int32($0) } ?? Int32(Double(current.bitrate) * 0.7)
         let lowered = Bitrate.steps.last { $0 <= target } ?? Bitrate.steps[0]
-        guard lowered < profile.bitrate else { return nil }
-        update { profile.bitrate = lowered }
+        guard lowered < current.bitrate else { return nil }
+
+        if let own = gameProfile(for: gameID) {
+            update { own.bitrate = lowered }
+        } else {
+            let copy = addProfile(copying: current, named: gameName)
+            update { copy.bitrate = lowered }
+            setGameProfile(copy, for: gameID)
+        }
         return Int(lowered)
     }
 
@@ -287,12 +296,16 @@ final class SettingsStore {
 
     /// Adds a profile that starts as a copy of the default one.
     func addProfile() -> StreamProfile {
+        addProfile(copying: defaultProfile, named: String(localized: "New Profile"))
+    }
+
+    private func addProfile(copying source: StreamProfile?, named name: String) -> StreamProfile {
         let profile = StreamProfile(context: context)
         profile.uuid = UUID().uuidString
-        profile.name = uniqueName(String(localized: "New Profile"))
+        profile.name = uniqueName(name)
         profile.sortOrder = (profiles.map(\.sortOrder).max() ?? 0) + 1
 
-        if let source = defaultProfile {
+        if let source {
             profile.width = source.width
             profile.height = source.height
             profile.framerate = source.framerate

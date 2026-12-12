@@ -26,4 +26,7 @@
 
 - (int)submitDecodeBuffer:(unsigned char *)data length:(int)length bufferType:(int)bufferType decodeUnit:(PDECODE_UNIT)du;
 
+// Takes the video layer off the view. Main thread only.
+- (void)removeFromView;
+
 @end

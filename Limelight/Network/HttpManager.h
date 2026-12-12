@@ -31,6 +31,13 @@
 - (NSURLRequest*) newAppAssetRequestWithAppId:(NSString*)appId;
 - (void) executeRequestSynchronously:(HttpRequest*)request;
 
+// For routes some hosts add on top of GameStream, such as Apollo's clipboard.
+// The path may carry a query; uniqueid is added. Nil when the HTTPS port is unknown.
+- (NSURLRequest*) newHttpsRequest:(NSString*)pathAndQuery method:(NSString*)method body:(NSData*)body;
+// Runs a request and hands back the HTTP status and body, off the main thread.
+// The status is 0 when the host couldn't be reached.
+- (void) sendRequest:(NSURLRequest*)request completion:(void (^)(NSInteger status, NSData* data))completion;
+
 @end
 
 

@@ -24,8 +24,12 @@ typedef NS_ENUM(NSInteger, StreamProblemCause) {
 // Ends the stream and leaves the game running on the PC.
 - (void)disconnectFromStream;
 - (void)toggleKeyboard;
-// Types text on the PC.
-- (void)sendText:(NSString*)text;
+// Pastes this device's clipboard on the PC: through the host's clipboard when it has one, else by typing it.
+- (void)pasteClipboard;
+// Whether the host lets this device read its clipboard.
+- (BOOL)canCopyHostClipboard;
+// Copies the PC's clipboard to this device. The overlay hears back through hostClipboardCopied:.
+- (void)copyHostClipboard;
 // Presses Windows virtual-key codes in order, then releases them in reverse.
 - (void)sendKeyCombo:(NSArray<NSNumber*>*)keyCodes;
 - (void)setStatsVisible:(BOOL)visible;
@@ -68,6 +72,11 @@ typedef NS_ENUM(NSInteger, StreamProblemCause) {
 - (void)connectionEndedWithTitle:(NSString*)title message:(NSString*)message;
 - (void)updateStats:(nullable NSString*)text;
 - (void)connectionQualityChanged:(BOOL)poor cause:(StreamProblemCause)cause;
+// The stream dropped and is starting again, or is back.
+- (void)reconnectingChanged:(BOOL)reconnecting;
+// The bitrate changed to keep up with the network, in kbps.
+- (void)bitrateChanged:(int)kbps;
+- (void)hostClipboardCopied:(BOOL)copied;
 - (void)openMenu;
 // The stream went into or out of Picture in Picture
 - (void)pictureInPictureChanged:(BOOL)active NS_SWIFT_NAME(pictureInPictureChanged(_:));

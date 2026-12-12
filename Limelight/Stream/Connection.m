@@ -34,6 +34,8 @@
 }
 
 static NSLock* initLock;
+// Holds a restarted stream back until the one before it has fully stopped
+static dispatch_group_t stopping;
 static OpusMSDecoder* opusDecoder;
 static id<ConnectionCallbacks> _callbacks;
 static int lastFrameNumber;
@@ -564,6 +566,7 @@ void ClSetAdaptiveTriggers(uint16_t controllerNumber, uint8_t eventFlags, uint8_
     // progress.
     LiInterruptConnection();
     
+    dispatch_group_enter(stopping);
     // We dispatch this async to get out because this can be invoked
     // on a thread inside common and we don't want to deadlock. It also avoids
     // blocking on the caller's thread waiting to acquire initLock.
@@ -571,6 +574,7 @@ void ClSetAdaptiveTriggers(uint16_t controllerNumber, uint8_t eventFlags, uint8_
         [initLock lock];
         LiStopConnection();
         [initLock unlock];
+        dispatch_group_leave(stopping);
     });
 }
 
@@ -582,6 +586,7 @@ void ClSetAdaptiveTriggers(uint16_t controllerNumber, uint8_t eventFlags, uint8_
     // or deinitializing a connection at a time.
     if (initLock == nil) {
         initLock = [[NSLock alloc] init];
+        stopping = dispatch_group_create();
     }
     
     if (videoStatsLock == nil) {
@@ -682,6 +687,7 @@ void ClSetAdaptiveTriggers(uint16_t controllerNumber, uint8_t eventFlags, uint8_
 
 -(void) main
 {
+    dispatch_group_wait(stopping, DISPATCH_TIME_FOREVER);
     [initLock lock];
     LiStartConnection(&_serverInfo,
                       &_streamConfig,

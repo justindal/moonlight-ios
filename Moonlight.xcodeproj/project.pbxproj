@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4B7893B7A2A41D3E8 /* AdaptiveBitrate.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4B840BC871498F267 /* AdaptiveBitrate.m */; };
+		A1B2C3D4CAA1BF1E931B2980 /* AdaptiveBitrate.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4B840BC871498F267 /* AdaptiveBitrate.m */; };
+		A1B2C3D41C798426564A15AF /* HostFeatures.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4C805FC01DEF95186 /* HostFeatures.m */; };
+		A1B2C3D485AD1401EDA2489B /* HostFeatures.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4C805FC01DEF95186 /* HostFeatures.m */; };
 		A1B2C3D4796C5426F85ED99B /* OnScreenControlsEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D49A9C8F42C485EB21 /* OnScreenControlsEditor.swift */; };
 		A1B2C3D434587208E5866996 /* KeyboardBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4FFF224D658233B60 /* KeyboardBar.swift */; };
 		A1B2C3D426B0FBFB28003ACD /* ControllerNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4AF864A61861D4F97 /* ControllerNavigator.swift */; };
@@ -270,6 +274,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D4B840BC871498F267 /* AdaptiveBitrate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AdaptiveBitrate.m; sourceTree = "<group>"; };
+		A1B2C3D445EF545CD25CCC03 /* AdaptiveBitrate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AdaptiveBitrate.h; sourceTree = "<group>"; };
+		A1B2C3D4C805FC01DEF95186 /* HostFeatures.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = HostFeatures.m; sourceTree = "<group>"; };
+		A1B2C3D43492BE3EB3C040AA /* HostFeatures.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = HostFeatures.h; sourceTree = "<group>"; };
 		A1B2C3D49A9C8F42C485EB21 /* OnScreenControlsEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnScreenControlsEditor.swift; sourceTree = "<group>"; };
 		A1B2C3D4FFF224D658233B60 /* KeyboardBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardBar.swift; sourceTree = "<group>"; };
 		A1B2C3D4AF864A61861D4F97 /* ControllerNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerNavigator.swift; sourceTree = "<group>"; };
@@ -723,6 +731,8 @@
 		FB89460E19F646E200339C8A /* Network */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D4C805FC01DEF95186 /* HostFeatures.m */,
+				A1B2C3D43492BE3EB3C040AA /* HostFeatures.h */,
 				A1B2C3D4CEBC3DB86B14839C /* MoonlightNetworkTest.m */,
 				A1B2C3D49F116824F256E285 /* MoonlightNetworkTest.h */,
 				FB9AFD2F1A7C979700872C98 /* Http */,
@@ -741,6 +751,8 @@
 		FB89461519F646E200339C8A /* Stream */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D4B840BC871498F267 /* AdaptiveBitrate.m */,
+				A1B2C3D445EF545CD25CCC03 /* AdaptiveBitrate.h */,
 				A1B2C3D4A967368D257C94F5 /* SpatialAudioRenderer.m */,
 				A1B2C3D4AF5C4B058C31050E /* SpatialAudioRenderer.h */,
 				A1B2C3D495179F10841318F1 /* MetalVideoPresenter.m */,
@@ -1104,6 +1116,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4B7893B7A2A41D3E8 /* AdaptiveBitrate.m in Sources */,
+				A1B2C3D41C798426564A15AF /* HostFeatures.m in Sources */,
 				A1B2C3D426B0FBFB28003ACD /* ControllerNavigator.swift in Sources */,
 				A1B2C3D4DEA53DB84C595F46 /* GameOptionsSheet.swift in Sources */,
 				A1B2C3D4A7F301F2B10847D4 /* SpatialAudioRenderer.m in Sources */,
@@ -1178,6 +1192,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4CAA1BF1E931B2980 /* AdaptiveBitrate.m in Sources */,
+				A1B2C3D485AD1401EDA2489B /* HostFeatures.m in Sources */,
 				A1B2C3D4796C5426F85ED99B /* OnScreenControlsEditor.swift in Sources */,
 				A1B2C3D434587208E5866996 /* KeyboardBar.swift in Sources */,
 				A1B2C3D4B26307E459A81406 /* ControllerNavigator.swift in Sources */,

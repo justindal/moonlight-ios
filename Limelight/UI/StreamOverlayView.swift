@@ -63,6 +63,23 @@ struct StreamOverlayView: View {
                 .opacity(session.isMenuOpen ? 0 : 1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .padding(12)
+
+            if let note = session.isReconnecting ? String(localized: "Reconnecting…") : session.clipboardNote {
+                HStack(spacing: 8) {
+                    if session.isReconnecting {
+                        ProgressView().controlSize(.small)
+                    }
+                    Text(note)
+                        .font(.subheadline.weight(.semibold))
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .streamGlass(cornerRadius: 20)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
         }
     }
 }
@@ -73,21 +90,31 @@ struct StreamOverlayView: View {
 private struct ConnectionProblemBanner: View {
     let session: StreamSession
 
+    private var adapted: Bool { session.bitrateKbps < session.info.bitrateKbps }
+
     private var offersLowerBitrate: Bool {
-        session.problemCause == .network && session.poorCount >= 3 && session.onLowerBitrate != nil && session.info.bitrateKbps > 2000
+        guard session.onLowerBitrate != nil else { return false }
+        // After the stream lowered its own bitrate, offer to keep that one
+        return adapted || (session.problemCause == .network && session.poorCount >= 3 && session.info.bitrateKbps > 2000)
     }
 
     var body: some View {
-        if session.isConnectionPoor {
+        if session.isConnectionPoor || session.bitrateJustChanged {
             VStack(alignment: .leading, spacing: 8) {
-                Label(session.problemCause.problem, systemImage: icon)
-                    .font(.caption.weight(.semibold))
+                if session.isConnectionPoor {
+                    Label(session.problemCause.problem, systemImage: icon)
+                        .font(.caption.weight(.semibold))
+                }
+                if session.bitrateJustChanged {
+                    Label("Now streaming at \(Bitrate.formatted(Int32(session.bitrateKbps))) Mbps", systemImage: "gauge.with.dots.needle.33percent")
+                        .font(.caption.weight(.semibold))
+                }
                 if let kbps = session.loweredBitrateKbps {
-                    Text("Next stream uses \(Bitrate.formatted(Int32(kbps))) Mbps.")
+                    Text("Next time, \(session.info.gameName) streams at \(Bitrate.formatted(Int32(kbps))) Mbps.")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.8))
                 } else if offersLowerBitrate {
-                    Button("Lower Bitrate Next Time") {
+                    Button(adapted ? "Keep for This Game" : "Lower Bitrate for This Game") {
                         session.lowerBitrateNextTime()
                     }
                     .font(.caption.weight(.semibold))
@@ -325,6 +352,9 @@ private struct StreamMenu: View {
                 MenuTile("Quit Game", systemImage: "power", tint: .red) { session.quitGame() }
                 MenuTile("Keyboard", systemImage: "keyboard", tint: .primary) { session.showKeyboard() }
                 MenuTile("Paste", systemImage: "doc.on.clipboard", tint: .primary) { session.pasteClipboard() }
+                if session.canCopyFromPC {
+                    MenuTile("Copy from PC", systemImage: "doc.on.doc", tint: .primary) { session.copyFromPC() }
+                }
             }
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {

@@ -1466,6 +1466,15 @@ static float mouseModeAxis(int16_t value)
     }
 }
 
+-(void) connectionRestarted
+{
+    // The host forgot the controllers with the old connection
+    for (Controller* controller in [_controllers allValues]) {
+        controller.reportedArrival = NO;
+    }
+    [self connectionEstablished];
+}
+
 -(void) cleanup
 {
     self.mouseMode = NO;

@@ -100,6 +100,12 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     }
 }
 
+- (void)removeFromView
+{
+    [displayLayer removeFromSuperlayer];
+    [metalPresenter.layer removeFromSuperlayer];
+}
+
 - (id)initWithView:(StreamView*)view callbacks:(id<ConnectionCallbacks>)callbacks streamAspectRatio:(float)aspectRatio useFramePacing:(BOOL)useFramePacing
 {
     self = [super init];

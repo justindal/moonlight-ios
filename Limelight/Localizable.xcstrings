@@ -247,7 +247,13 @@
     "Controls" : {
 
     },
+    "Copied from PC" : {
+
+    },
     "Copy PIN" : {
+
+    },
+    "Copy from PC" : {
 
     },
     "Could not connect to the PC." : {
@@ -475,6 +481,9 @@
     "Input" : {
 
     },
+    "Keep for This Game" : {
+
+    },
     "Keyboard" : {
 
     },
@@ -514,7 +523,7 @@
     "Looking for PCs…" : {
 
     },
-    "Lower Bitrate Next Time" : {
+    "Lower Bitrate for This Game" : {
 
     },
     "Lower the resolution or frame rate, or turn off the Metal renderer." : {
@@ -583,8 +592,15 @@
     "New Profile" : {
 
     },
-    "Next stream uses %@ Mbps." : {
-
+    "Next time, %@ streams at %@ Mbps." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Next time, %1$@ streams at %2$@ Mbps."
+          }
+        }
+      }
     },
     "No Games Yet" : {
 
@@ -611,6 +627,9 @@
 
     },
     "Now Playing" : {
+
+    },
+    "Now streaming at %@ Mbps" : {
 
     },
     "Off" : {
@@ -801,6 +820,9 @@
 
     },
     "Recommended: %@" : {
+
+    },
+    "Reconnecting…" : {
 
     },
     "Remap Buttons" : {
@@ -996,6 +1018,9 @@
 
     },
     "The PC won't switch to a custom resolution by itself; set it on the PC while in game. [Learn more](https://moonlight-stream.org/custom-resolution)" : {
+
+    },
+    "The PC's clipboard has no text" : {
 
     },
     "The game was started on another device, or the PC didn't respond. Quit it on the PC." : {

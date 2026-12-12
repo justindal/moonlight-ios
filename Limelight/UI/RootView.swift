@@ -152,8 +152,8 @@ struct RootView: View {
                 settings.refresh()
                 return settings.streamingProfile(hostID: game.hostID, gameID: game.id)?.name
             }
-            hosts.lowerBitrate = { [settings] game in
-                settings.lowerBitrate(hostID: game.hostID, gameID: game.id)
+            hosts.lowerBitrate = { [settings] game, kbps in
+                settings.lowerBitrate(hostID: game.hostID, gameID: game.id, gameName: game.name, to: kbps)
             }
         }
         .alert(item: $hosts.alert) { alert in

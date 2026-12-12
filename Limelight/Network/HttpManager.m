@@ -180,6 +180,34 @@
     }
 }
 
+- (NSURLRequest*) newHttpsRequest:(NSString*)pathAndQuery method:(NSString*)method body:(NSData*)body {
+    if (![self ensureHttpsUrlPopulated:NO]) {
+        return nil;
+    }
+
+    NSString* separator = [pathAndQuery containsString:@"?"] ? @"&" : @"?";
+    NSString* urlString = [NSString stringWithFormat:@"%@%@%@uniqueid=%@", _baseHTTPSURL, pathAndQuery, separator, _uniqueId];
+    NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlString]];
+    request.timeoutInterval = NORMAL_TIMEOUT_SEC;
+    request.HTTPMethod = method;
+    request.HTTPBody = body;
+    return request;
+}
+
+- (void) sendRequest:(NSURLRequest*)request completion:(void (^)(NSInteger status, NSData* data))completion {
+    if (request == nil) {
+        completion(0, nil);
+        return;
+    }
+
+    NSURLSession* urlSession = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration ephemeralSessionConfiguration] delegate:self delegateQueue:nil];
+    [[urlSession dataTaskWithRequest:request completionHandler:^(NSData* data, NSURLResponse* response, NSError* error) {
+        NSInteger status = [response isKindOfClass:[NSHTTPURLResponse class]] ? ((NSHTTPURLResponse*)response).statusCode : 0;
+        completion(error != nil ? 0 : status, data);
+        [urlSession finishTasksAndInvalidate];
+    }] resume];
+}
+
 - (NSURLRequest*) createRequestFromString:(NSString*) urlString timeout:(int)timeout {
     NSURL* url = [[NSURL alloc] initWithString:urlString];
     NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:url];
