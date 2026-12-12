@@ -49,6 +49,8 @@
 
 // Stops sending key presses while the stream menu is open. Key releases still go through.
 @property (nonatomic) BOOL inputPaused;
+// Releases Ctrl, Alt and Shift on the PC after one of Moonlight's own shortcuts
+- (void) releaseModifiersOnHost;
 
 // The letterboxed video's size, and a point in the view moved into video coordinates
 - (CGSize) getVideoAreaSize;

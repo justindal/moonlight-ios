@@ -268,11 +268,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         return NO;
     }
 
-    // The modifiers already went to the PC as they were pressed. Let go of them there, since their
-    // releases may never reach this view once the menu takes focus, and a paste needs them up.
-    for (NSNumber* modifier in @[@0xA0, @0xA1, @0xA2, @0xA3, @0xA4, @0xA5]) {
-        LiSendKeyboardEvent(0x8000 | modifier.shortValue, KEY_ACTION_UP, 0);
-    }
+    [self releaseModifiersOnHost];
     // The PC never saw this key go down, so don't send its release either
     suppressedKeyCode = key.keyCode;
 
@@ -281,6 +277,14 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     [interactionDelegate performSelector:action];
     #pragma clang diagnostic pop
     return YES;
+}
+
+// The modifiers of a shortcut already went to the PC as they were pressed. Let go of them there,
+// since their releases may never reach this view once the menu takes focus, and a paste needs them up.
+- (void) releaseModifiersOnHost {
+    for (NSNumber* modifier in @[@0xA0, @0xA1, @0xA2, @0xA3, @0xA4, @0xA5]) {
+        LiSendKeyboardEvent(0x8000 | modifier.shortValue, KEY_ACTION_UP, 0);
+    }
 }
 
 - (OnScreenControlsLevel) getCurrentOscState {
@@ -1006,6 +1010,15 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 
 - (BOOL)canBecomeFirstResponder {
     return YES;
+}
+
+// Becoming first responder before the view is in a window doesn't stick, which leaves the
+// keyboard with no target on the Mac
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (self.window != nil) {
+        [self becomeFirstResponder];
+    }
 }
 
 - (void)capturedShortcut:(UIKeyCommand *)cmd {

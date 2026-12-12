@@ -459,7 +459,10 @@
         [_inactivityTimer invalidate];
     }
     
-#if !TARGET_OS_TV
+#if TARGET_OS_MACCATALYST
+    // On the Mac, switching to another app is normal while streaming, so the stream keeps going
+    _inactivityTimer = nil;
+#elif !TARGET_OS_TV
     // Terminate the stream if the app is inactive for 60 seconds
     Log(LOG_I, @"Starting inactivity termination timer");
     _inactivityTimer = [NSTimer scheduledTimerWithTimeInterval:60
@@ -489,6 +492,10 @@
 
 // This fires when the home button is pressed
 - (void)applicationDidEnterBackground:(UIApplication *)application {
+#if TARGET_OS_MACCATALYST
+    // Hiding or minimizing the window on the Mac doesn't end the stream
+    return;
+#endif
 #if !TARGET_OS_TV
     if (_pipActive) {
         Log(LOG_I, @"Continuing the stream in Picture in Picture");
@@ -1309,6 +1316,15 @@
 #endif
     _controllerSupport.inputPaused = paused;
     _streamView.inputPaused = paused;
+#if !TARGET_OS_TV
+    // Free the pointer while the menu is open, so it can be clicked
+    [self setNeedsUpdateOfPrefersPointerLocked];
+    [self.navigationController setNeedsUpdateOfPrefersPointerLocked];
+#endif
+    if (!paused) {
+        // Typing goes to the PC again, even if the menu took keyboard focus
+        [_streamView becomeFirstResponder];
+    }
 }
 
 - (BOOL)supportsOnScreenControls {
@@ -1339,9 +1355,33 @@
     _streamView.fillsScreen = fillsScreen;
 }
 
+// Ctrl-Alt-Shift-M opens the menu, and closes it again when it's open
 - (void)streamMenuShortcutPressed {
+#if !TARGET_OS_TV
+    if (_menuPausedInput) {
+        [self.overlay closeMenu];
+        return;
+    }
+#endif
     [self.overlay openMenu];
 }
+
+#if !TARGET_OS_TV
+// The same shortcut from here, for when the menu or another view has keyboard focus instead of the
+// stream view, as happens on the Mac after clicking the menu
+- (NSArray<UIKeyCommand *> *)keyCommands {
+    UIKeyCommand* menu = [UIKeyCommand keyCommandWithInput:@"m"
+                                             modifierFlags:UIKeyModifierControl | UIKeyModifierAlternate | UIKeyModifierShift
+                                                    action:@selector(streamMenuKeyCommand:)];
+    menu.wantsPriorityOverSystemBehavior = YES;
+    return @[menu];
+}
+
+- (void)streamMenuKeyCommand:(UIKeyCommand*)command {
+    [_streamView releaseModifiersOnHost];
+    [self streamMenuShortcutPressed];
+}
+#endif
 
 - (void)pasteShortcutPressed {
     [self pasteClipboard];
@@ -1429,7 +1469,7 @@
     // Pointer lock breaks the UIKit mouse APIs, which is a problem because
     // GCMouse is horribly broken on iOS 14.0 for certain mice. Only lock
     // the cursor if there is a GCMouse present.
-    return [GCMouse mice].count > 0;
+    return !_menuPausedInput && [GCMouse mice].count > 0;
 }
 #endif
 

@@ -78,6 +78,7 @@ typedef NS_ENUM(NSInteger, StreamProblemCause) {
 - (void)bitrateChanged:(int)kbps;
 - (void)hostClipboardCopied:(BOOL)copied;
 - (void)openMenu;
+- (void)closeMenu;
 
 @end
 
