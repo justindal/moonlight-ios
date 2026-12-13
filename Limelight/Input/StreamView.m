@@ -386,11 +386,11 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     // iOS reports azimuth of 0 when the stylus is pointing west, but Moonlight expects
     // rotation of 0 to mean the stylus is pointing north. Rotate the azimuth angle
     // clockwise by 90 degrees to convert from iOS to Moonlight rotation conventions.
-    int32_t rotationAngle = (azimuthAngle - M_PI_2) * (180.f / M_PI);
+    float rotationAngle = fmodf((azimuthAngle - M_PI_2) * (180.f / M_PI), 360.f);
     if (rotationAngle < 0) {
-        rotationAngle += 360;
+        rotationAngle += 360.f;
     }
-    return (uint16_t)rotationAngle;
+    return (uint16_t)rotationAngle % 360;
 }
 
 - (uint8_t)getTiltFromAltitudeAngle:(float)altitudeAngle {
@@ -399,6 +399,16 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     // Subtract the tilt angle from 90 to convert from iOS to Moonlight tilt conventions.
     uint8_t altitudeDegs = abs((int16_t)(altitudeAngle * (180.f / M_PI)));
     return 90 - MIN(90, altitudeDegs);
+}
+
+// Normalized force from 0 to 1. The host reads 0 as unknown and swaps in its own
+// default, so a stroke that starts with almost no force still sends a little.
+static float getPressureFromTouch(UITouch* touch) {
+    if (touch.maximumPossibleForce <= 0) {
+        return 0.0f;
+    }
+    float pressure = touch.force / touch.maximumPossibleForce;
+    return MIN(MAX(pressure, 0.01f), 1.0f);
 }
 
 - (BOOL)sendStylusEvent:(UITouch*)event {
@@ -427,11 +437,11 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
             return YES;
     }
 
-    CGPoint location = [self adjustCoordinatesForVideoArea:[event locationInView:self]];
+    CGPoint location = [self adjustCoordinatesForVideoArea:[event preciseLocationInView:self]];
     CGSize videoSize = [self getVideoAreaSize];
     
     return LiSendPenEvent(type, LI_TOOL_TYPE_PEN, 0, location.x / videoSize.width, location.y / videoSize.height,
-                          (event.force / event.maximumPossibleForce) / sin(event.altitudeAngle),
+                          getPressureFromTouch(event),
                           0.0f, 0.0f,
                           [self getRotationFromAzimuthAngle:[event azimuthAngleInView:self]],
                           [self getTiltFromAltitudeAngle:event.altitudeAngle]) != LI_ERR_UNSUPPORTED;
