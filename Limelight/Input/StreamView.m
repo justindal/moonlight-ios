@@ -548,6 +548,15 @@ static float getPressureFromTouch(UITouch* touch) {
     if (pencilDown) {
         return;
     }
+    
+    // Hosts without pen support get the cursor moved to where the Pencil would land.
+    // Trackpad mode moves the cursor by dragging instead, so hovering leaves it alone there.
+    if (!(LiGetHostFeatureFlags() & LI_FF_PEN_TOUCH_EVENTS)) {
+        if (type == LI_TOUCH_EVENT_HOVER && ![touchHandler isKindOfClass:[RelativeTouchHandler class]]) {
+            [self updateCursorLocation:[gesture locationInView:self] isMouse:NO];
+        }
+        return;
+    }
 
     CGPoint location = [self adjustCoordinatesForVideoArea:[gesture locationInView:self]];
     CGSize videoSize = [self getVideoAreaSize];
