@@ -447,6 +447,25 @@ static float getPressureFromTouch(UITouch* touch) {
                           [self getTiltFromAltitudeAngle:event.altitudeAngle]) != LI_ERR_UNSUPPORTED;
 }
 
+// Sends Pencil touches as pen events and returns the other touches, for the touch handler.
+// Hosts without pen support get the Pencil as an ordinary touch.
+- (NSSet*)sendPencilTouches:(NSSet*)touches {
+    if (!(LiGetHostFeatureFlags() & LI_FF_PEN_TOUCH_EVENTS)) {
+        return touches;
+    }
+    
+    NSMutableSet* otherTouches = [NSMutableSet setWithCapacity:touches.count];
+    for (UITouch* touch in touches) {
+        if (touch.type == UITouchTypePencil) {
+            [self sendStylusEvent:touch];
+        }
+        else {
+            [otherTouches addObject:touch];
+        }
+    }
+    return otherTouches;
+}
+
 - (void)sendStylusHoverEvent:(UIHoverGestureRecognizer*)gesture API_AVAILABLE(ios(13.0)) {
     uint8_t type;
     
@@ -503,14 +522,9 @@ static float getPressureFromTouch(UITouch* touch) {
     [self startInteractionTimer];
     
 #if !TARGET_OS_TV
-    if (@available(iOS 13.4, *)) {
-        for (UITouch* touch in touches) {
-            if (touch.type == UITouchTypePencil) {
-                if ([self sendStylusEvent:touch]) {
-                    return;
-                }
-            }
-        }
+    touches = [self sendPencilTouches:touches];
+    if (touches.count == 0) {
+        return;
     }
 #endif
     
@@ -656,15 +670,12 @@ static float getPressureFromTouch(UITouch* touch) {
 
 - (void)touchesMoved:(NSSet *)touches withEvent:(UIEvent *)event {
 #if !TARGET_OS_TV
+    touches = [self sendPencilTouches:touches];
+    if (touches.count == 0) {
+        return;
+    }
+    
     if (@available(iOS 13.4, *)) {
-        for (UITouch* touch in touches) {
-            if (touch.type == UITouchTypePencil) {
-                if ([self sendStylusEvent:touch]) {
-                    return;
-                }
-            }
-        }
-        
         UITouch *touch = [touches anyObject];
         if (touch.type == UITouchTypeIndirectPointer) {
             if (@available(iOS 14.0, *)) {
@@ -758,14 +769,9 @@ static float getPressureFromTouch(UITouch* touch) {
     hasUserInteracted = YES;
     
 #if !TARGET_OS_TV
-    if (@available(iOS 13.4, *)) {
-        for (UITouch* touch in touches) {
-            if (touch.type == UITouchTypePencil) {
-                if ([self sendStylusEvent:touch]) {
-                    return;
-                }
-            }
-        }
+    touches = [self sendPencilTouches:touches];
+    if (touches.count == 0) {
+        return;
     }
 #endif
     
@@ -775,19 +781,17 @@ static float getPressureFromTouch(UITouch* touch) {
 }
 
 - (void)touchesCancelled:(NSSet *)touches withEvent:(UIEvent *)event {
+#if !TARGET_OS_TV
+    touches = [self sendPencilTouches:touches];
+    if (touches.count == 0) {
+        // An empty set tells the touch handler to drop everything, so don't pass one on
+        return;
+    }
+#endif
     [touchHandler touchesCancelled:touches withEvent:event];
     [self handleMouseButtonEvent:BUTTON_ACTION_RELEASE
                       forTouches:touches
                        withEvent:event];
-#if !TARGET_OS_TV
-    if (@available(iOS 13.4, *)) {
-        for (UITouch* touch in touches) {
-            if (touch.type == UITouchTypePencil) {
-                [self sendStylusEvent:touch];
-            }
-        }
-    }
-#endif
 }
 
 #if !TARGET_OS_TV
