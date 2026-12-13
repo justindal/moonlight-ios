@@ -34,4 +34,7 @@ typedef NS_ENUM(NSInteger, InputPencilAction) {
 InputPencilAction InputPreferencesPencilTapAction(void);
 InputPencilAction InputPreferencesPencilSqueezeAction(void);
 
+// Touches that land while the Pencil is on or near the screen stay off the PC
+BOOL InputPreferencesPencilIgnoresFingers(void);
+
 NS_ASSUME_NONNULL_END

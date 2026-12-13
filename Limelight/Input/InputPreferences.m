@@ -13,6 +13,7 @@ static BOOL swapCommandControl;
 static BOOL captureSystemShortcuts;
 static InputPencilAction pencilTapAction;
 static InputPencilAction pencilSqueezeAction;
+static BOOL pencilIgnoresFingers;
 
 // Slow speeds turn small scrolls into fractions, so keep what's left over
 static float scrollRemainderY;
@@ -34,6 +35,8 @@ void InputPreferencesReload(void)
     captureSystemShortcuts = [defaults boolForKey:@"captureSystemShortcuts"];
     pencilTapAction = readPencilAction(defaults, @"pencilTapAction", InputPencilActionEraser);
     pencilSqueezeAction = readPencilAction(defaults, @"pencilSqueezeAction", InputPencilActionRightClick);
+    NSNumber* ignoresFingers = [defaults objectForKey:@"pencilIgnoresFingers"];
+    pencilIgnoresFingers = ignoresFingers != nil ? ignoresFingers.boolValue : YES;
     scrollRemainderY = scrollRemainderX = 0;
 }
 
@@ -80,4 +83,9 @@ InputPencilAction InputPreferencesPencilTapAction(void)
 InputPencilAction InputPreferencesPencilSqueezeAction(void)
 {
     return pencilSqueezeAction;
+}
+
+BOOL InputPreferencesPencilIgnoresFingers(void)
+{
+    return pencilIgnoresFingers;
 }

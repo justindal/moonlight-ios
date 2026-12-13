@@ -392,6 +392,7 @@ enum PencilAction: Int, CaseIterable, Identifiable {
 private struct PencilSettingsView: View {
     @AppStorage("pencilTapAction") private var tapAction = PencilAction.eraser
     @AppStorage("pencilSqueezeAction") private var squeezeAction = PencilAction.rightClick
+    @AppStorage("pencilIgnoresFingers") private var ignoresFingers = true
 
     var body: some View {
         Form {
@@ -404,6 +405,11 @@ private struct PencilSettingsView: View {
                 }
             } footer: {
                 Text("Double-tap switches between pen and eraser, or makes your next stroke a right click. Squeeze erases or right-clicks while you hold it. Works with PCs running Sunshine.")
+            }
+            Section {
+                Toggle("Ignore Fingers While Drawing", isOn: $ignoresFingers)
+            } footer: {
+                Text("Touches that start while Apple Pencil is on or near the screen don't reach the PC, so a resting hand doesn't move the cursor.")
             }
         }
         .formTint()

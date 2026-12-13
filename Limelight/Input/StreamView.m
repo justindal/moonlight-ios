@@ -35,6 +35,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     dispatch_queue_t keyQueue;
     
     // Apple Pencil state
+    NSMutableSet<UITouch*>* ignoredTouches;
     BOOL pencilDown;
     BOOL pencilHovering;
     BOOL pencilEraser;
@@ -80,6 +81,9 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     InputPreferencesReload();
     
     keysDown = [[NSMutableSet alloc] init];
+#if !TARGET_OS_TV
+    ignoredTouches = [[NSMutableSet alloc] init];
+#endif
     keyInputField = [[KeyboardInputField alloc] initWithFrame:CGRectZero];
     [keyInputField setKeyboardType:UIKeyboardTypeDefault];
     [keyInputField setAutocorrectionType:UITextAutocorrectionTypeNo];
@@ -475,22 +479,48 @@ static float getPressureFromTouch(UITouch* touch) {
 }
 
 // Sends Pencil touches as pen events and returns the other touches, for the touch handler.
-// Hosts without pen support get the Pencil as an ordinary touch.
+// Hosts without pen support get the Pencil as an ordinary touch. Fingers that land while
+// the Pencil is on or near the screen are a resting hand, so they're left out until they lift.
 - (NSSet*)sendPencilTouches:(NSSet*)touches {
-    if (!(LiGetHostFeatureFlags() & LI_FF_PEN_TOUCH_EVENTS)) {
-        return touches;
-    }
+    BOOL sendPen = (LiGetHostFeatureFlags() & LI_FF_PEN_TOUCH_EVENTS) != 0;
     
     NSMutableSet* otherTouches = [NSMutableSet setWithCapacity:touches.count];
     for (UITouch* touch in touches) {
+        BOOL lifted = touch.phase == UITouchPhaseEnded || touch.phase == UITouchPhaseCancelled;
+        
         if (touch.type == UITouchTypePencil) {
-            [self sendPencilTouch:touch];
+            if (sendPen) {
+                [self sendPencilTouch:touch];
+                continue;
+            }
+            pencilDown = !lifted;
         }
-        else {
-            [otherTouches addObject:touch];
+        else if ([ignoredTouches containsObject:touch]) {
+            if (lifted) {
+                [ignoredTouches removeObject:touch];
+            }
+            continue;
         }
+        else if (touch.type == UITouchTypeDirect && touch.phase == UITouchPhaseBegan &&
+                 (pencilDown || pencilHovering) && InputPreferencesPencilIgnoresFingers()) {
+            [ignoredTouches addObject:touch];
+            continue;
+        }
+        
+        [otherTouches addObject:touch];
     }
     return otherTouches;
+}
+
+// Fingers the touch handler sees, leaving out the Pencil and a resting hand
+- (NSUInteger)fingerCountForEvent:(UIEvent*)event {
+    NSUInteger count = 0;
+    for (UITouch* touch in [event allTouches]) {
+        if (touch.type == UITouchTypeDirect && ![ignoredTouches containsObject:touch]) {
+            count++;
+        }
+    }
+    return count;
 }
 
 - (void)sendStylusHoverEvent:(UIHoverGestureRecognizer*)gesture {
@@ -622,7 +652,12 @@ static float getPressureFromTouch(UITouch* touch) {
         [touchHandler touchesBegan:touches withEvent:event];
         
         // Games can use three fingers in multitouch mode, so the keyboard is in the stream menu there
-        if ([[event allTouches] count] == 3 && ![touchHandler isKindOfClass:NSClassFromString(@"PassthroughTouchHandler")]) {
+#if TARGET_OS_TV
+        NSUInteger fingerCount = [[event allTouches] count];
+#else
+        NSUInteger fingerCount = [self fingerCountForEvent:event];
+#endif
+        if (fingerCount == 3 && ![touchHandler isKindOfClass:NSClassFromString(@"PassthroughTouchHandler")]) {
             [self toggleKeyboard];
         }
     }
