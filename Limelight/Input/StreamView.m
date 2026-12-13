@@ -33,6 +33,10 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 #if !TARGET_OS_TV
     KeyboardBarController* keyboardBar;
     dispatch_queue_t keyQueue;
+    
+    // Apple Pencil state
+    BOOL pencilDown;
+    BOOL pencilHovering;
 #endif
     
     float streamAspectRatio;
@@ -411,40 +415,38 @@ static float getPressureFromTouch(UITouch* touch) {
     return MIN(MAX(pressure, 0.01f), 1.0f);
 }
 
-- (BOOL)sendStylusEvent:(UITouch*)event {
-    uint8_t type;
-    
-    // Don't touch stylus events if the host doesn't support them. We want to pass
-    // them as normal touches for legacy hosts that don't understand pen events.
-    if (!(LiGetHostFeatureFlags() & LI_FF_PEN_TOUCH_EVENTS)) {
-        return NO;
-    }
-    
-    switch (event.phase) {
-        case UITouchPhaseBegan:
-            type = LI_TOUCH_EVENT_DOWN;
-            break;
-        case UITouchPhaseMoved:
-            type = LI_TOUCH_EVENT_MOVE;
-            break;
-        case UITouchPhaseEnded:
-            type = LI_TOUCH_EVENT_UP;
-            break;
-        case UITouchPhaseCancelled:
-            type = LI_TOUCH_EVENT_CANCEL;
-            break;
-        default:
-            return YES;
-    }
-
-    CGPoint location = [self adjustCoordinatesForVideoArea:[event preciseLocationInView:self]];
+- (void)sendStylusEvent:(uint8_t)type touch:(UITouch*)touch {
+    CGPoint location = [self adjustCoordinatesForVideoArea:[touch preciseLocationInView:self]];
     CGSize videoSize = [self getVideoAreaSize];
     
-    return LiSendPenEvent(type, LI_TOOL_TYPE_PEN, 0, location.x / videoSize.width, location.y / videoSize.height,
-                          getPressureFromTouch(event),
-                          0.0f, 0.0f,
-                          [self getRotationFromAzimuthAngle:[event azimuthAngleInView:self]],
-                          [self getTiltFromAltitudeAngle:event.altitudeAngle]) != LI_ERR_UNSUPPORTED;
+    LiSendPenEvent(type, LI_TOOL_TYPE_PEN, 0, location.x / videoSize.width, location.y / videoSize.height,
+                   getPressureFromTouch(touch), 0.0f, 0.0f,
+                   [self getRotationFromAzimuthAngle:[touch azimuthAngleInView:self]],
+                   [self getTiltFromAltitudeAngle:touch.altitudeAngle]);
+}
+
+- (void)sendPencilTouch:(UITouch*)touch {
+    switch (touch.phase) {
+        case UITouchPhaseBegan:
+            pencilDown = YES;
+            [self sendStylusEvent:LI_TOUCH_EVENT_DOWN touch:touch];
+            break;
+        case UITouchPhaseMoved:
+            [self sendStylusEvent:LI_TOUCH_EVENT_MOVE touch:touch];
+            break;
+        case UITouchPhaseEnded:
+        case UITouchPhaseCancelled:
+            pencilDown = NO;
+            [self sendStylusEvent:touch.phase == UITouchPhaseEnded ? LI_TOUCH_EVENT_UP : LI_TOUCH_EVENT_CANCEL
+                            touch:touch];
+            // Hover can end while the Pencil is on the glass. If it did, the pen has left now.
+            if (!pencilHovering) {
+                [self sendStylusEvent:LI_TOUCH_EVENT_HOVER_LEAVE touch:touch];
+            }
+            break;
+        default:
+            break;
+    }
 }
 
 // Sends Pencil touches as pen events and returns the other touches, for the touch handler.
@@ -457,7 +459,7 @@ static float getPressureFromTouch(UITouch* touch) {
     NSMutableSet* otherTouches = [NSMutableSet setWithCapacity:touches.count];
     for (UITouch* touch in touches) {
         if (touch.type == UITouchTypePencil) {
-            [self sendStylusEvent:touch];
+            [self sendPencilTouch:touch];
         }
         else {
             [otherTouches addObject:touch];
@@ -466,44 +468,39 @@ static float getPressureFromTouch(UITouch* touch) {
     return otherTouches;
 }
 
-- (void)sendStylusHoverEvent:(UIHoverGestureRecognizer*)gesture API_AVAILABLE(ios(13.0)) {
+- (void)sendStylusHoverEvent:(UIHoverGestureRecognizer*)gesture {
     uint8_t type;
     
     switch (gesture.state) {
         case UIGestureRecognizerStateBegan:
         case UIGestureRecognizerStateChanged:
             type = LI_TOUCH_EVENT_HOVER;
+            pencilHovering = YES;
             break;
 
         case UIGestureRecognizerStateEnded:
+        case UIGestureRecognizerStateCancelled:
+        case UIGestureRecognizerStateFailed:
             type = LI_TOUCH_EVENT_HOVER_LEAVE;
+            pencilHovering = NO;
             break;
 
         default:
             return;
     }
+    
+    // While the Pencil is on the glass its touches carry the pen, and lifting it sends the leave
+    if (pencilDown) {
+        return;
+    }
 
     CGPoint location = [self adjustCoordinatesForVideoArea:[gesture locationInView:self]];
     CGSize videoSize = [self getVideoAreaSize];
     
-    float distance = 0.0f;
-#if defined(__IPHONE_16_1) || defined(__TVOS_16_1)
-    if (@available(iOS 16.1, *)) {
-        distance = gesture.zOffset;
-    }
-#endif
-    
-    uint16_t rotationAngle = LI_ROT_UNKNOWN;
-    uint8_t tiltAngle = LI_TILT_UNKNOWN;
-#if defined(__IPHONE_16_4) || defined(__TVOS_16_4)
-    if (@available(iOS 16.4, *)) {
-        rotationAngle = [self getRotationFromAzimuthAngle:[gesture azimuthAngleInView:self]];
-        tiltAngle = [self getTiltFromAltitudeAngle:gesture.altitudeAngle];
-    }
-#endif
-    
     LiSendPenEvent(type, LI_TOOL_TYPE_PEN, 0, location.x / videoSize.width, location.y / videoSize.height,
-                   distance, 0.0f, 0.0f, rotationAngle, tiltAngle);
+                   gesture.zOffset, 0.0f, 0.0f,
+                   [self getRotationFromAzimuthAngle:[gesture azimuthAngleInView:self]],
+                   [self getTiltFromAltitudeAngle:gesture.altitudeAngle]);
 }
 
 #endif
