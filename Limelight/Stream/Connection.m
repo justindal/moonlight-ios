@@ -313,8 +313,12 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
 
     // Let the system spatialize 5.1 and 7.1 on headphones. Nothing opens an SDL device on this
     // path, so the session has to be set up and turned on here, or the renderer plays into silence.
+    // Surround is the main audio, like a film, so it doesn't mix with other apps: Control Center
+    // then shows it as multichannel and Spatial Audio renders it. Stereo still mixes.
     AVAudioSession* session = [AVAudioSession sharedInstance];
-    [session setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+    [session setCategory:AVAudioSessionCategoryPlayback
+             withOptions:opusConfig->channelCount > 2 ? 0 : AVAudioSessionCategoryOptionMixWithOthers
+                   error:nil];
     [session setSupportsMultichannelContent:YES error:nil];
     if (opusConfig->channelCount > 2 && [SpatialAudioRenderer isSpatialAudioActive]) {
         NSError* activateError = nil;
@@ -361,8 +365,10 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
         return -1;
     }
     
-    // Don't lower other apps' audio, whichever output plays
-    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+    // Don't lower other apps' audio, except for surround (see above)
+    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback
+                                     withOptions:opusConfig->channelCount > 2 ? 0 : AVAudioSessionCategoryOptionMixWithOthers
+                                           error:nil];
     
     return 0;
 }
@@ -412,7 +418,9 @@ static BOOL openSdlAudio(void)
         return NO;
     }
     // SDL sets AVAudioSessionCategoryOptionDuckOthers by default, which lowers other apps' audio
-    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback
+                                     withOptions:audioConfig.channelCount > 2 ? 0 : AVAudioSessionCategoryOptionMixWithOthers
+                                           error:nil];
     return YES;
 }
 

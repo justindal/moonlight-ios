@@ -113,8 +113,18 @@ static BOOL canDecodeHevc444(void) {
     config.multiController = streamSettings.multiController;
     config.gamepadMask = [ControllerSupport getConnectedGamepadMask:config];
     
-    // Probe for supported channel configurations
-    [[AVAudioSession sharedInstance] setSupportsMultichannelContent:YES error:nil];
+    // Probe for supported channel configurations. Headphones only report Spatial Audio to an active
+    // session that takes multichannel audio and doesn't mix with other apps, so set that up first,
+    // or AirPods look like plain stereo and the PC is asked for stereo.
+    AVAudioSession* session = [AVAudioSession sharedInstance];
+    if ([streamSettings.audioConfig intValue] > 2) {
+        [session setCategory:AVAudioSessionCategoryPlayback withOptions:0 error:nil];
+        [session setSupportsMultichannelContent:YES error:nil];
+        [session setActive:YES error:nil];
+    }
+    else {
+        [session setSupportsMultichannelContent:YES error:nil];
+    }
     Log(LOG_I, @"Audio device supports %d channels, Spatial Audio %@",
         (int)[AVAudioSession sharedInstance].maximumOutputNumberOfChannels,
         [SpatialAudioRenderer isSpatialAudioActive] ? @"on" : @"off");
