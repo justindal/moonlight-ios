@@ -22,4 +22,16 @@ BOOL InputPreferencesSwapCommandControl(void);
 // Shortcuts like Command-Space go to the PC instead of the system
 BOOL InputPreferencesCaptureSystemShortcuts(void);
 
+// What an Apple Pencil double-tap or squeeze does. Stored as an integer, so keep the values.
+typedef NS_ENUM(NSInteger, InputPencilAction) {
+    InputPencilActionNone = 0,
+    // A double-tap switches between pen and eraser. A squeeze erases while held.
+    InputPencilActionEraser = 1,
+    // A double-tap makes the next stroke a right click. A squeeze holds the barrel button.
+    InputPencilActionRightClick = 2,
+};
+
+InputPencilAction InputPreferencesPencilTapAction(void);
+InputPencilAction InputPreferencesPencilSqueezeAction(void);
+
 NS_ASSUME_NONNULL_END

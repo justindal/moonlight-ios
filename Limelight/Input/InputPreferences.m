@@ -11,10 +11,18 @@ static float scrollSpeed = 1;
 static BOOL reverseScroll;
 static BOOL swapCommandControl;
 static BOOL captureSystemShortcuts;
+static InputPencilAction pencilTapAction;
+static InputPencilAction pencilSqueezeAction;
 
 // Slow speeds turn small scrolls into fractions, so keep what's left over
 static float scrollRemainderY;
 static float scrollRemainderX;
+
+static InputPencilAction readPencilAction(NSUserDefaults* defaults, NSString* key, InputPencilAction fallback)
+{
+    NSNumber* value = [defaults objectForKey:key];
+    return value != nil ? (InputPencilAction)value.integerValue : fallback;
+}
 
 void InputPreferencesReload(void)
 {
@@ -24,6 +32,8 @@ void InputPreferencesReload(void)
     reverseScroll = [defaults boolForKey:@"reverseScroll"];
     swapCommandControl = [defaults boolForKey:@"swapCommandControl"];
     captureSystemShortcuts = [defaults boolForKey:@"captureSystemShortcuts"];
+    pencilTapAction = readPencilAction(defaults, @"pencilTapAction", InputPencilActionEraser);
+    pencilSqueezeAction = readPencilAction(defaults, @"pencilSqueezeAction", InputPencilActionRightClick);
     scrollRemainderY = scrollRemainderX = 0;
 }
 
@@ -60,4 +70,14 @@ BOOL InputPreferencesSwapCommandControl(void)
 BOOL InputPreferencesCaptureSystemShortcuts(void)
 {
     return captureSystemShortcuts;
+}
+
+InputPencilAction InputPreferencesPencilTapAction(void)
+{
+    return pencilTapAction;
+}
+
+InputPencilAction InputPreferencesPencilSqueezeAction(void)
+{
+    return pencilSqueezeAction;
 }

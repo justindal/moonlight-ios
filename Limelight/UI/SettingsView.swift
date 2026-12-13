@@ -181,6 +181,14 @@ struct SettingsView: View {
                 SettingsLabel("Touch Mode", systemImage: "hand.tap")
             }
             .pickerStyle(.navigationLink)
+
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                NavigationLink {
+                    PencilSettingsView()
+                } label: {
+                    SettingsLabel("Apple Pencil", systemImage: "applepencil")
+                }
+            }
             #endif
 
             NavigationLink {
@@ -364,6 +372,46 @@ private struct KeyboardMouseView: View {
         .inlineNavigationTitle()
     }
 }
+
+#if os(iOS)
+/// What an Apple Pencil double-tap or squeeze does. The stream reads the raw values, so keep them.
+enum PencilAction: Int, CaseIterable, Identifiable {
+    case none = 0, eraser = 1, rightClick = 2
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .none: String(localized: "Nothing")
+        case .eraser: String(localized: "Eraser")
+        case .rightClick: String(localized: "Right Click")
+        }
+    }
+}
+
+private struct PencilSettingsView: View {
+    @AppStorage("pencilTapAction") private var tapAction = PencilAction.eraser
+    @AppStorage("pencilSqueezeAction") private var squeezeAction = PencilAction.rightClick
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Double-Tap", selection: $tapAction) {
+                    ForEach(PencilAction.allCases) { Text($0.title).tag($0) }
+                }
+                Picker("Squeeze", selection: $squeezeAction) {
+                    ForEach(PencilAction.allCases) { Text($0.title).tag($0) }
+                }
+            } footer: {
+                Text("Double-tap switches between pen and eraser, or makes your next stroke a right click. Squeeze erases or right-clicks while you hold it. Works with PCs running Sunshine.")
+            }
+        }
+        .formTint()
+        .navigationTitle("Apple Pencil")
+        .inlineNavigationTitle()
+    }
+}
+#endif
 
 private struct AboutView: View {
     private var version: String {

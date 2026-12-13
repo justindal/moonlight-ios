@@ -37,6 +37,14 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     // Apple Pencil state
     BOOL pencilDown;
     BOOL pencilHovering;
+    BOOL pencilEraser;
+    BOOL squeezeEraser;
+    BOOL squeezeButton;
+    BOOL nextStrokeButton;
+    // The last hover, sent again when the tool or button changes
+    float lastHoverX, lastHoverY, lastHoverDistance;
+    uint16_t lastHoverRotation;
+    uint8_t lastHoverTilt;
 #endif
     
     float streamAspectRatio;
@@ -135,6 +143,8 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         [self addGestureRecognizer:stylusHoverRecognizer];
     }
 #endif
+    
+    [self addInteraction:[[UIPencilInteraction alloc] initWithDelegate:self]];
 #endif
     
     x1mouse = [[X1Mouse alloc] init];
@@ -415,11 +425,21 @@ static float getPressureFromTouch(UITouch* touch) {
     return MIN(MAX(pressure, 0.01f), 1.0f);
 }
 
+// Double-tap can switch to the eraser, and squeezing can erase until released
+- (uint8_t)pencilToolType {
+    return pencilEraser != squeezeEraser ? LI_TOOL_TYPE_ERASER : LI_TOOL_TYPE_PEN;
+}
+
+// The barrel button, which Windows treats as a right click
+- (uint8_t)pencilButtons {
+    return squeezeButton || nextStrokeButton ? LI_PEN_BUTTON_PRIMARY : 0;
+}
+
 - (void)sendStylusEvent:(uint8_t)type touch:(UITouch*)touch {
     CGPoint location = [self adjustCoordinatesForVideoArea:[touch preciseLocationInView:self]];
     CGSize videoSize = [self getVideoAreaSize];
     
-    LiSendPenEvent(type, LI_TOOL_TYPE_PEN, 0, location.x / videoSize.width, location.y / videoSize.height,
+    LiSendPenEvent(type, [self pencilToolType], [self pencilButtons], location.x / videoSize.width, location.y / videoSize.height,
                    getPressureFromTouch(touch), 0.0f, 0.0f,
                    [self getRotationFromAzimuthAngle:[touch azimuthAngleInView:self]],
                    [self getTiltFromAltitudeAngle:touch.altitudeAngle]);
@@ -442,6 +462,11 @@ static float getPressureFromTouch(UITouch* touch) {
             // Hover can end while the Pencil is on the glass. If it did, the pen has left now.
             if (!pencilHovering) {
                 [self sendStylusEvent:LI_TOUCH_EVENT_HOVER_LEAVE touch:touch];
+            }
+            // A right click set up by double-tap lasts one stroke
+            if (nextStrokeButton) {
+                nextStrokeButton = NO;
+                [self sendPencilStateChange];
             }
             break;
         default:
@@ -497,10 +522,73 @@ static float getPressureFromTouch(UITouch* touch) {
     CGPoint location = [self adjustCoordinatesForVideoArea:[gesture locationInView:self]];
     CGSize videoSize = [self getVideoAreaSize];
     
-    LiSendPenEvent(type, LI_TOOL_TYPE_PEN, 0, location.x / videoSize.width, location.y / videoSize.height,
-                   gesture.zOffset, 0.0f, 0.0f,
-                   [self getRotationFromAzimuthAngle:[gesture azimuthAngleInView:self]],
-                   [self getTiltFromAltitudeAngle:gesture.altitudeAngle]);
+    lastHoverX = location.x / videoSize.width;
+    lastHoverY = location.y / videoSize.height;
+    lastHoverDistance = gesture.zOffset;
+    lastHoverRotation = [self getRotationFromAzimuthAngle:[gesture azimuthAngleInView:self]];
+    lastHoverTilt = [self getTiltFromAltitudeAngle:gesture.altitudeAngle];
+    
+    LiSendPenEvent(type, [self pencilToolType], [self pencilButtons], lastHoverX, lastHoverY,
+                   lastHoverDistance, 0.0f, 0.0f, lastHoverRotation, lastHoverTilt);
+}
+
+// Tells the host the tool or barrel button changed. A Pencil that's out of range
+// sends nothing now, and its next event carries the change.
+- (void)sendPencilStateChange {
+    if (pencilDown) {
+        LiSendPenEvent(LI_TOUCH_EVENT_BUTTON_ONLY, [self pencilToolType], [self pencilButtons],
+                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, LI_ROT_UNKNOWN, LI_TILT_UNKNOWN);
+    }
+    else if (pencilHovering) {
+        LiSendPenEvent(LI_TOUCH_EVENT_HOVER, [self pencilToolType], [self pencilButtons], lastHoverX, lastHoverY,
+                       lastHoverDistance, 0.0f, 0.0f, lastHoverRotation, lastHoverTilt);
+    }
+}
+
+- (void)pencilInteraction:(UIPencilInteraction*)interaction didReceiveTap:(UIPencilInteractionTap*)tap {
+    switch (InputPreferencesPencilTapAction()) {
+        case InputPencilActionEraser:
+            pencilEraser = !pencilEraser;
+            break;
+        case InputPencilActionRightClick:
+            nextStrokeButton = !nextStrokeButton;
+            break;
+        default:
+            return;
+    }
+    [self sendPencilStateChange];
+}
+
+- (void)pencilInteraction:(UIPencilInteraction*)interaction didReceiveSqueeze:(UIPencilInteractionSqueeze*)squeeze {
+    BOOL held;
+    switch (squeeze.phase) {
+        case UIPencilInteractionPhaseBegan:
+            held = YES;
+            break;
+        case UIPencilInteractionPhaseEnded:
+        case UIPencilInteractionPhaseCancelled:
+            held = NO;
+            break;
+        default:
+            return;
+    }
+    
+    switch (InputPreferencesPencilSqueezeAction()) {
+        case InputPencilActionEraser:
+            squeezeEraser = held;
+            break;
+        case InputPencilActionRightClick:
+            squeezeButton = held;
+            break;
+        default:
+            // Let go of anything a squeeze held before the setting changed
+            if (!squeezeEraser && !squeezeButton) {
+                return;
+            }
+            squeezeEraser = squeezeButton = NO;
+            break;
+    }
+    [self sendPencilStateChange];
 }
 
 #endif
