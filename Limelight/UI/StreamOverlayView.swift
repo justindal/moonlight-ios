@@ -342,104 +342,18 @@ private struct StreamHandle: View {
 private struct StreamMenu: View {
     @Bindable var session: StreamSession
     @State private var isEditingControls = false
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header
-
-            HStack(alignment: .top, spacing: 10) {
-                MenuTile("Disconnect", systemImage: "xmark", tint: .primary) { session.disconnect() }
-                MenuTile("Quit Game", systemImage: "power", tint: .red) { session.quitGame() }
-                MenuTile("Keyboard", systemImage: "keyboard", tint: .primary) { session.showKeyboard() }
-                MenuTile("Paste", systemImage: "doc.on.clipboard", tint: .primary) { session.pasteClipboard() }
-                if session.canCopyFromPC {
-                    MenuTile("Copy from PC", systemImage: "doc.on.doc", tint: .primary) { session.copyFromPC() }
-                }
-            }
-
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                Menu {
-                    ForEach(SpecialKey.allCases) { key in
-                        Button(key.title) { session.send(key) }
-                    }
-                } label: {
-                    MenuRowLabel(title: "Special Keys", value: nil, systemImage: "command")
-                }
-
-                Menu {
-                    Picker("Stats", selection: $session.statsMode) {
-                        Text("Off").tag(StreamSession.StatsMode.off)
-                        Text("Compact").tag(StreamSession.StatsMode.compact)
-                        Text("Detailed").tag(StreamSession.StatsMode.detailed)
-                    }
-                } label: {
-                    MenuRowLabel(title: "Stats", value: statsLabel, systemImage: "chart.bar.xaxis")
-                }
-
-                Menu {
-                    Picker("Video", selection: $session.fillsScreen) {
-                        Text("Fit").tag(false)
-                        Text("Fill").tag(true)
-                    }
-                } label: {
-                    MenuRowLabel(title: "Video", value: session.fillsScreen ? "Fill" : "Fit", systemImage: "aspectratio")
-                }
-
-                #if os(iOS)
-                Menu {
-                    Picker("Touch", selection: $session.touchMode) {
-                        Text("Trackpad").tag(0)
-                        Text("Direct Touch").tag(1)
-                        Text("Multitouch").tag(2)
-                    }
-                } label: {
-                    MenuRowLabel(title: "Touch", value: touchLabel, systemImage: "hand.tap")
-                }
-                #endif
-
-                if !GCController.controllers().isEmpty {
-                    Menu {
-                        Picker("Gamepad", selection: $session.controllerMouseMode) {
-                            Text("Game").tag(false)
-                            Text("Mouse").tag(true)
-                        }
-                    } label: {
-                        MenuRowLabel(title: "Gamepad", value: session.controllerMouseMode ? "Mouse" : "Game", systemImage: "cursorarrow.motionlines")
-                    }
-                }
-
-                if session.controlsMode != nil {
-                    Menu {
-                        Picker("On-Screen Controls", selection: $session.controlsMode) {
-                            Text("Off").tag(StreamSession.ControlsMode?.some(.off))
-                            if session.controlsMode == .auto {
-                                Text("Automatic").tag(StreamSession.ControlsMode?.some(.auto))
-                            }
-                            Text("Simple").tag(StreamSession.ControlsMode?.some(.simple))
-                            Text("Full").tag(StreamSession.ControlsMode?.some(.full))
-                        }
-                        #if os(iOS)
-                        Button("Edit Layout…", systemImage: "slider.horizontal.below.square.and.square.filled") {
-                            isEditingControls = true
-                        }
-                        #endif
-                    } label: {
-                        MenuRowLabel(title: "Controls", value: controlsLabel, systemImage: "gamecontroller")
-                    }
-                }
-            }
-            .tint(.white)
-
-            Text("Swipe from the left edge, press Ctrl-Alt-Shift-M, or hold Start, Select, L1 and R1 to open this menu. Ctrl-Alt-Shift-V pastes. In Gamepad Mouse, the left stick moves, the right stick scrolls, A clicks and B right-clicks. Three fingers opens the keyboard.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        // Scrolls only when the screen is too short for it, like an iPhone in landscape
+        ViewThatFits(in: .vertical) {
+            content
+                .streamGlass(cornerRadius: 28)
+            ScrollView { content }
+                .scrollBounceBehavior(.basedOnSize)
+                .streamGlass(cornerRadius: 28)
         }
+        .frame(maxWidth: 540)
         .padding(16)
-        .frame(maxWidth: 520)
-        .streamGlass(cornerRadius: 28)
-        .padding(.horizontal, 16)
         #if os(iOS)
         .fullScreenCover(isPresented: $isEditingControls) {
             OnScreenControlsEditor {
@@ -449,8 +363,35 @@ private struct StreamMenu: View {
         #endif
     }
 
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+
+            HStack(spacing: 10) {
+                MenuTile("Disconnect", systemImage: "rectangle.portrait.and.arrow.right", tint: .primary) { session.disconnect() }
+                MenuTile("Quit Game", systemImage: "power", tint: .red) { session.quitGame() }
+                MenuTile("Keyboard", systemImage: "keyboard", tint: .primary) { session.showKeyboard() }
+                MenuTile("Paste", systemImage: "doc.on.clipboard", tint: .primary) { session.pasteClipboard() }
+                if session.canCopyFromPC {
+                    MenuTile("Copy from PC", systemImage: "doc.on.doc", tint: .primary) { session.copyFromPC() }
+                }
+            }
+
+            options
+
+            if let hint {
+                Text(hint)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }
+        }
+        .padding(18)
+    }
+
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.info.gameName)
                     .font(.headline)
@@ -460,48 +401,136 @@ private struct StreamMenu: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 8)
             Button {
                 session.closeMenu()
             } label: {
-                Image(systemName: "chevron.compact.up")
-                    .font(.system(size: 22, weight: .semibold))
-                    .frame(width: 44, height: 30)
-                    .contentShape(.rect)
+                Label("Resume", systemImage: "play.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 34)
+                    .background(Color.moonlightAccent, in: .capsule)
+                    .contentShape(.capsule)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Close Menu")
+            #if os(iOS)
+            .keyboardShortcut(.cancelAction)
+            #endif
         }
+    }
+
+    /// One row per setting, each with the same kind of control, in a single grouped panel.
+    private var options: some View {
+        VStack(spacing: 0) {
+            MenuOptionRow("Special Keys", systemImage: "command") {
+                Menu {
+                    ForEach(SpecialKey.allCases) { key in
+                        Button(key.title) { session.send(key) }
+                    }
+                } label: {
+                    #if targetEnvironment(macCatalyst)
+                    Text("Send")
+                    #else
+                    HStack(spacing: 6) {
+                        Text("Send")
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption2.weight(.semibold))
+                    }
+                    #endif
+                }
+                .buttonStyle(.bordered)
+                .fixedSize()
+            }
+
+            MenuOptionRow("Stats", systemImage: "chart.bar.xaxis") {
+                Picker("Stats", selection: $session.statsMode) {
+                    Text("Off").tag(StreamSession.StatsMode.off)
+                    Text("Compact").tag(StreamSession.StatsMode.compact)
+                    Text("Detailed").tag(StreamSession.StatsMode.detailed)
+                }
+            }
+
+            MenuOptionRow("Video", systemImage: "aspectratio") {
+                Picker("Video", selection: $session.fillsScreen) {
+                    Text("Fit").tag(false)
+                    Text("Fill").tag(true)
+                }
+            }
+
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            MenuOptionRow("Touch", systemImage: "hand.tap") {
+                Picker("Touch", selection: $session.touchMode) {
+                    Text("Trackpad").tag(0)
+                    Text("Direct").tag(1)
+                    Text("Multitouch").tag(2)
+                }
+            }
+            #endif
+
+            if !GCController.controllers().isEmpty {
+                MenuOptionRow("Gamepad", systemImage: "gamecontroller") {
+                    Picker("Gamepad", selection: $session.controllerMouseMode) {
+                        Text("Game").tag(false)
+                        Text("Mouse").tag(true)
+                    }
+                }
+                if session.controllerMouseMode {
+                    Text("Left stick moves, right stick scrolls, A clicks and B right-clicks.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 10)
+                }
+            }
+
+            if session.controlsMode != nil {
+                MenuOptionRow("On-Screen Controls", systemImage: "dpad") {
+                    HStack(spacing: 8) {
+                        Picker("On-Screen Controls", selection: $session.controlsMode) {
+                            Text("Off").tag(StreamSession.ControlsMode?.some(.off))
+                            if session.controlsMode == .auto {
+                                Text("Auto").tag(StreamSession.ControlsMode?.some(.auto))
+                            }
+                            Text("Simple").tag(StreamSession.ControlsMode?.some(.simple))
+                            Text("Full").tag(StreamSession.ControlsMode?.some(.full))
+                        }
+                        #if os(iOS)
+                        Button {
+                            isEditingControls = true
+                        } label: {
+                            Image(systemName: "slider.horizontal.3")
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.circle)
+                        .accessibilityLabel("Edit Layout")
+                        #endif
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .background(.white.opacity(0.06), in: .rect(cornerRadius: 16, style: .continuous))
+        .pickerStyle(.segmented)
+        .tint(.white)
+        .animation(.default, value: session.controllerMouseMode)
+    }
+
+    /// How to bring the menu back, for the ways this device has. The Mac lists its shortcuts in the menu bar.
+    private var hint: LocalizedStringKey? {
+        #if targetEnvironment(macCatalyst)
+        nil
+        #elseif os(iOS)
+        "Swipe from the left edge or hold Start, Select, L1 and R1 to open this menu. Tap with three fingers for the keyboard."
+        #else
+        "Hold Start, Select, L1 and R1 to open this menu."
+        #endif
     }
 
     private var qualityLine: String {
         let mbps = (Double(session.info.bitrateKbps) / 1000).formatted(.number.precision(.fractionLength(0...1)))
         return "\(session.info.hostName) · \(session.info.profileName) · \(session.info.resolution) \(session.info.frameRate) fps · \(mbps) Mbps"
-    }
-
-    private var touchLabel: LocalizedStringKey {
-        switch session.touchMode {
-        case 1: "Direct Touch"
-        case 2: "Multitouch"
-        default: "Trackpad"
-        }
-    }
-
-    private var statsLabel: LocalizedStringKey {
-        switch session.statsMode {
-        case .off: "Off"
-        case .compact: "Compact"
-        case .detailed: "Detailed"
-        }
-    }
-
-    private var controlsLabel: LocalizedStringKey {
-        switch session.controlsMode {
-        case .off, nil: "Off"
-        case .auto: "Auto"
-        case .simple: "Simple"
-        case .full: "Full"
-        }
     }
 }
 
@@ -539,30 +568,53 @@ private struct MenuTile: View {
     }
 }
 
-private struct MenuRowLabel: View {
+/// A setting in the menu: its name on the leading side, its control on the trailing side.
+private struct MenuOptionRow<Control: View>: View {
     let title: LocalizedStringKey
-    let value: LocalizedStringKey?
     let systemImage: String
+    @ViewBuilder let control: Control
+
+    init(_ title: LocalizedStringKey, systemImage: String, @ViewBuilder control: () -> Control) {
+        self.title = title
+        self.systemImage = systemImage
+        self.control = control()
+    }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: systemImage)
-                .frame(width: 20)
-            Text(title)
-            Spacer(minLength: 4)
-            if let value {
-                Text(value).foregroundStyle(.secondary)
+        HStack(spacing: 12) {
+            Label {
+                Text(title)
+                    .lineLimit(1)
+            } icon: {
+                Image(systemName: systemImage)
+                    .frame(width: 22)
+                    .foregroundStyle(.secondary)
             }
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            .layoutPriority(1)
+            Spacer(minLength: 8)
+            control
+                .labelsHidden()
+                .frame(width: 280, alignment: .trailing)
         }
-        .font(.subheadline)
-        .foregroundStyle(.primary)
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, minHeight: 40)
-        .background(.white.opacity(0.08), in: .rect(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 14)
+        .frame(minHeight: 42)
     }
+}
+
+#Preview("Stream menu", traits: .landscapeLeft) {
+    let session = StreamSession(
+        info: .init(gameName: "Desktop", hostName: "joos-pc", hostID: "", boxArtURL: nil, profileName: "Standard",
+                    resolution: "1280×720", frameRate: 60, bitrateKbps: 10_000, canWake: false),
+        showsStats: false
+    )
+    ZStack {
+        LinearGradient(colors: [.indigo, .orange], startPoint: .topLeading, endPoint: .bottomTrailing)
+            .ignoresSafeArea()
+        Color.black.opacity(0.35).ignoresSafeArea()
+        StreamMenu(session: session)
+    }
+    .preferredColorScheme(.dark)
+    .tint(.moonlightAccent)
 }
 
 // MARK: - Stats
