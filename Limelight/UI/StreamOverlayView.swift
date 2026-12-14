@@ -27,6 +27,7 @@ struct StreamOverlayView: View {
         .animation(.easeInOut(duration: 0.4), value: session.hasVideo)
         .preferredColorScheme(.dark)
         .tint(.moonlightAccent)
+        .controllerInputGoesToStream()
     }
 
     @ViewBuilder
@@ -625,5 +626,18 @@ private struct CompactStats {
 private extension String {
     var capitalizedFirst: String {
         prefix(1).uppercased() + dropFirst()
+    }
+}
+
+private extension View {
+    /// Since iOS 26 a controller also drives SwiftUI focus. The overlay sits above the stream view, so
+    /// without this its host takes the controller and ControllerSupport's handlers get nothing.
+    /// Send it to the Game Controller framework, like the stream view does.
+    func controllerInputGoesToStream() -> some View {
+        #if os(iOS)
+        handlesGameControllerEvents(matching: .gamepad)
+        #else
+        self
+        #endif
     }
 }
