@@ -155,11 +155,9 @@ static BOOL canDecodeHevc444(void) {
             // Fall-through
             
         case CODEC_PREF_AV1:
-#if defined(__IPHONE_16_0) || defined(__TVOS_16_0)
             if (VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)) {
                 config.supportedVideoFormats |= VIDEO_FORMAT_AV1_MAIN8;
             }
-#endif
             // Fall-through
             
         case CODEC_PREF_AUTO:
@@ -193,13 +191,11 @@ static BOOL canDecodeHevc444(void) {
         }
     }
     
-#if defined(__IPHONE_16_0) || defined(__TVOS_16_0)
     // Add the AV1 Main10 format if AV1 and HDR are both enabled and supported
     if ((config.supportedVideoFormats & VIDEO_FORMAT_MASK_AV1) && streamSettings.enableHdr &&
         VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1) && (AVPlayer.availableHDRModes & AVPlayerHDRModeHDR10) != 0) {
         config.supportedVideoFormats |= VIDEO_FORMAT_AV1_MAIN10;
     }
-#endif
     
     return config;
 }
