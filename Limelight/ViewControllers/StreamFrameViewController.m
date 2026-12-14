@@ -101,6 +101,8 @@
     [super viewDidAppear:animated];
 #if !TARGET_OS_TV
     [self claimControllerForWindow];
+    activeStream = self;
+    [UIMenuSystem.mainSystem setNeedsRevalidate];
 #endif
     
 #if !TARGET_OS_TV
@@ -339,6 +341,10 @@
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     [self releaseControllerFromWindow];
+    if (activeStream == self) {
+        activeStream = nil;
+        [UIMenuSystem.mainSystem setNeedsRevalidate];
+    }
 }
 #endif
 
@@ -1392,19 +1398,129 @@
 }
 
 #if !TARGET_OS_TV
-// The same shortcut from here, for when the menu or another view has keyboard focus instead of the
-// stream view, as happens on the Mac after clicking the menu
-- (NSArray<UIKeyCommand *> *)keyCommands {
-    UIKeyCommand* menu = [UIKeyCommand keyCommandWithInput:@"m"
-                                             modifierFlags:UIKeyModifierControl | UIKeyModifierAlternate | UIKeyModifierShift
-                                                    action:@selector(streamMenuKeyCommand:)];
-    menu.wantsPriorityOverSystemBehavior = YES;
-    return @[menu];
+#pragma mark - Stream menu in the menu bar
+
+// The stream's commands live in the menu bar on the Mac and iPad, so the system matches their
+// shortcuts before the key reaches the stream view and goes to the PC
+static __weak StreamFrameViewController* activeStream;
+
++ (nullable StreamFrameViewController*)activeStream {
+    return activeStream;
 }
 
-- (void)streamMenuKeyCommand:(UIKeyCommand*)command {
++ (BOOL)isStreamCommand:(SEL)action {
+    return action == @selector(toggleStreamMenuCommand:) ||
+        action == @selector(toggleStatsCommand:) ||
+        action == @selector(pasteClipboardCommand:) ||
+        action == @selector(copyHostClipboardCommand:) ||
+        action == @selector(sendKeysCommand:) ||
+        action == @selector(disconnectCommand:);
+}
+
++ (UIKeyCommand*)streamKeyCommand:(NSString*)title input:(NSString*)input action:(SEL)action {
+    UIKeyCommand* command = [UIKeyCommand commandWithTitle:title
+                                                     image:nil
+                                                    action:action
+                                                     input:input
+                                             modifierFlags:UIKeyModifierControl | UIKeyModifierAlternate | UIKeyModifierShift
+                                              propertyList:nil];
+    command.wantsPriorityOverSystemBehavior = YES;
+    return command;
+}
+
++ (UIMenu*)streamMenu {
+    NSArray<UIMenuElement*>* menuItems = @[
+        [self streamKeyCommand:NSLocalizedString(@"Show Stream Menu", nil) input:@"m" action:@selector(toggleStreamMenuCommand:)],
+        [self streamKeyCommand:NSLocalizedString(@"Show Statistics", nil) input:@"s" action:@selector(toggleStatsCommand:)],
+    ];
+
+    // Windows virtual-key codes, pressed in order and released in reverse
+    NSArray* keys = @[
+        @[NSLocalizedString(@"Esc", nil), @[@0x1B]],
+        @[NSLocalizedString(@"Windows", nil), @[@0x5B]],
+        @[NSLocalizedString(@"Alt-Tab", nil), @[@0xA4, @0x09]],
+        @[NSLocalizedString(@"Ctrl-Alt-Delete", nil), @[@0xA2, @0xA4, @0x2E]],
+        @[NSLocalizedString(@"Alt-F4", nil), @[@0xA4, @0x73]],
+        @[NSLocalizedString(@"Task Manager", nil), @[@0xA2, @0xA0, @0x1B]],
+    ];
+    NSMutableArray<UIMenuElement*>* keyItems = [NSMutableArray array];
+    for (NSArray* key in keys) {
+        [keyItems addObject:[UICommand commandWithTitle:key[0] image:nil action:@selector(sendKeysCommand:) propertyList:key[1]]];
+    }
+    UIMenu* sendKeys = [UIMenu menuWithTitle:NSLocalizedString(@"Send Keys", nil) children:keyItems];
+
+    NSArray<UIMenuElement*>* clipboardItems = @[
+        [self streamKeyCommand:NSLocalizedString(@"Paste to PC", nil) input:@"v" action:@selector(pasteClipboardCommand:)],
+        [UICommand commandWithTitle:NSLocalizedString(@"Copy from PC", nil) image:nil action:@selector(copyHostClipboardCommand:) propertyList:nil],
+        sendKeys,
+    ];
+
+    NSArray<UIMenuElement*>* endItems = @[
+        [self streamKeyCommand:NSLocalizedString(@"Disconnect", nil) input:@"q" action:@selector(disconnectCommand:)],
+    ];
+
+    return [UIMenu menuWithTitle:NSLocalizedString(@"Stream", nil)
+                           image:nil
+                      identifier:@"com.moonlight-stream.stream"
+                         options:0
+                        children:@[
+        [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:menuItems],
+        [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:clipboardItems],
+        [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:endItems],
+    ]];
+}
+
+- (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
+    if (action == @selector(copyHostClipboardCommand:)) {
+        return self.overlay != nil && [self canCopyHostClipboard];
+    }
+    if ([StreamFrameViewController isStreamCommand:action]) {
+        return self.overlay != nil;
+    }
+    return [super canPerformAction:action withSender:sender];
+}
+
+- (void)validateCommand:(UICommand *)command {
+    [super validateCommand:command];
+    if (command.action == @selector(toggleStreamMenuCommand:)) {
+        command.title = _menuPausedInput ? NSLocalizedString(@"Hide Stream Menu", nil) : NSLocalizedString(@"Show Stream Menu", nil);
+    }
+    else if (command.action == @selector(toggleStatsCommand:)) {
+        command.state = self.overlay.wantsStats ? UIMenuElementStateOn : UIMenuElementStateOff;
+    }
+}
+
+// The shortcut's modifiers already went to the PC as they were pressed
+- (void)toggleStreamMenuCommand:(id)sender {
     [_streamView releaseModifiersOnHost];
     [self streamMenuShortcutPressed];
+}
+
+- (void)toggleStatsCommand:(id)sender {
+    [_streamView releaseModifiersOnHost];
+    [self.overlay toggleStats];
+}
+
+- (void)pasteClipboardCommand:(id)sender {
+    [_streamView releaseModifiersOnHost];
+    [self.overlay closeMenu];
+    [self pasteClipboard];
+}
+
+- (void)copyHostClipboardCommand:(id)sender {
+    [self.overlay closeMenu];
+    [self copyHostClipboard];
+}
+
+- (void)sendKeysCommand:(UICommand*)sender {
+    [self.overlay closeMenu];
+    [self sendKeyCombo:sender.propertyList];
+}
+
+- (void)disconnectCommand:(id)sender {
+    [_streamView releaseModifiersOnHost];
+    [self.overlay closeMenu];
+    [self disconnectFromStream];
 }
 #endif
 

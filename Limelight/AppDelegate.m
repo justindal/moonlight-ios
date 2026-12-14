@@ -9,6 +9,9 @@
 #import "AppDelegate.h"
 
 #include "Limelight.h"
+#if !TARGET_OS_TV
+#import "StreamFrameViewController.h"
+#endif
 
 @implementation AppDelegate
 
@@ -36,6 +39,43 @@ static void liLogMessage(const char* format, ...)
     LiSetLoggingCallback(liLogMessage);
     return YES;
 }
+
+#if !TARGET_OS_TV
+#pragma mark - Menu bar
+
+- (void)buildMenuWithBuilder:(id<UIMenuBuilder>)builder {
+    [super buildMenuWithBuilder:builder];
+    if (builder.system != UIMenuSystem.mainSystem) {
+        return;
+    }
+    [builder insertSiblingMenu:[StreamFrameViewController streamMenu] afterMenuForIdentifier:UIMenuView];
+}
+
+// The stream's commands reach the stream even when keyboard focus is outside it, such as after
+// clicking elsewhere in the window. Without a stream, they're greyed out.
+- (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
+    if ([StreamFrameViewController isStreamCommand:action]) {
+        return [StreamFrameViewController.activeStream canPerformAction:action withSender:sender];
+    }
+    return [super canPerformAction:action withSender:sender];
+}
+
+- (id)forwardingTargetForSelector:(SEL)selector {
+    if ([StreamFrameViewController isStreamCommand:selector]) {
+        return StreamFrameViewController.activeStream;
+    }
+    return [super forwardingTargetForSelector:selector];
+}
+
+- (void)validateCommand:(UICommand *)command {
+    StreamFrameViewController* stream = StreamFrameViewController.activeStream;
+    if (stream != nil && [StreamFrameViewController isStreamCommand:command.action]) {
+        [stream validateCommand:command];
+        return;
+    }
+    [super validateCommand:command];
+}
+#endif
 
 - (void)applicationWillTerminate:(UIApplication *)application
 {
