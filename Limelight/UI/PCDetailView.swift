@@ -12,6 +12,7 @@ struct PCDetailView: View {
     @State private var confirmsRemove = false
     @State private var testResult: AlertMessage?
     @State private var testsConnection = false
+    @State private var editingProfile: StreamProfile?
 
     #if os(tvOS)
     private let columns = [GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 48, alignment: .top)]
@@ -58,6 +59,7 @@ struct PCDetailView: View {
                         }
                     }
                     .padding(.vertical, 8)
+                    .listRowBackground(Color.clear)
                 }
             }
 
@@ -83,6 +85,16 @@ struct PCDetailView: View {
                 if host.canWake, let mac = host.mac {
                     LabeledContent("MAC Address", value: mac)
                 }
+            }
+
+            Section {
+                if host.isPaired && host.status == .online {
+                    Button {
+                        testsConnection = true
+                    } label: {
+                        SettingsLabel("Test Connection Speed", systemImage: "speedometer")
+                    }
+                }
                 Button {
                     Task {
                         isTesting = true
@@ -91,7 +103,7 @@ struct PCDetailView: View {
                     }
                 } label: {
                     HStack {
-                        Text("Test Network")
+                        SettingsLabel("Test Network", systemImage: "network")
                         if isTesting {
                             Spacer()
                             ProgressView()
@@ -99,15 +111,12 @@ struct PCDetailView: View {
                     }
                 }
                 .disabled(isTesting)
-                if host.isPaired && host.status == .online {
-                    Button("Test Connection Speed") {
-                        testsConnection = true
-                    }
-                }
+            } footer: {
+                Text("Checks whether this network lets streams through, and how fast this PC can stream to you.")
             }
 
             if host.status == .online {
-                Section("Host") {
+                Section("About This PC") {
                     LabeledContent("Software", value: host.isNvidia ? "GeForce Experience" : "Sunshine")
                     LabeledContent("Codecs", value: codecs(host.codecSupport))
                     LabeledContent("HDR", value: host.codecSupport & Codec.tenBit != 0 ? String(localized: "Supported") : String(localized: "Not Supported"))
@@ -125,6 +134,9 @@ struct PCDetailView: View {
         .navigationTitle(host.name)
         #endif
         .inlineNavigationTitle()
+        .navigationDestination(item: $editingProfile) { profile in
+            StreamProfileEditor(profile: profile, store: settings, device: .current)
+        }
         .sheet(isPresented: $testsConnection) {
             ConnectionTestView(hostID: hostID)
         }
@@ -276,6 +288,7 @@ struct PCDetailView: View {
         if let host = settings.host(withUUID: hostID) {
             // Reading through the store keeps the picker in step with changes
             let _ = settings.effectiveProfile(for: host)
+            let profile = settings.effectiveProfile(for: host)
             Section {
                 Picker(selection: profileBinding(host)) {
                     Text("Default (\(settings.defaultProfile?.name ?? ""))").tag(NSManagedObjectID?.none)
@@ -285,11 +298,29 @@ struct PCDetailView: View {
                 } label: {
                     SettingsLabel("Stream Profile", systemImage: "bolt.fill")
                 }
+                if let profile {
+                    Button {
+                        editingProfile = profile
+                    } label: {
+                        SettingsLabel("Edit Stream Options", systemImage: "slider.horizontal.3")
+                    }
+                }
+                if host.streamProfile == nil && settings.focusProfile == nil {
+                    Button {
+                        editingProfile = settings.addOwnProfile(for: host, named: host.name ?? String(localized: "PC"))
+                    } label: {
+                        SettingsLabel("Customize for This PC", systemImage: "plus.square.on.square")
+                    }
+                }
+            } header: {
+                Text("Streaming")
             } footer: {
                 if let focus = settings.focusProfile {
-                    Text("Your Focus is streaming every PC with \(focus.name ?? ""). Edit profiles in Settings.")
+                    Text("Your Focus is streaming every PC with \(focus.name ?? ""), so edits change that profile.")
+                } else if let profile, settings.hosts(using: profile).count > 1 {
+                    Text("\(profile.name ?? "") is shared with other PCs, so edits change them too.")
                 } else {
-                    Text("Edit profiles in Settings.")
+                    Text("Resolution, frame rate, bitrate, codec and audio for streams from this PC.")
                 }
             }
         }
