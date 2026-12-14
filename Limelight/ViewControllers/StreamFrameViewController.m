@@ -91,12 +91,17 @@
     NSArray<CALayer*> *_externalVideoLayers;
     UILabel *_externalDisplayLabel;
     UIScreenEdgePanGestureRecognizer *_exitSwipeRecognizer;
+    // Hands the controller to the Game Controller framework for the whole window while streaming
+    id<UIInteraction> _windowControllerInteraction;
 #endif
 }
 
 - (void)viewDidAppear:(BOOL)animated
 {
     [super viewDidAppear:animated];
+#if !TARGET_OS_TV
+    [self claimControllerForWindow];
+#endif
     
 #if !TARGET_OS_TV
     [(MainNavigationController*)self.navigationController topViewControllerPreferencesDidChange];
@@ -308,9 +313,44 @@
     return _streamView;
 }
 
+#if !TARGET_OS_TV
+// Since iOS 26 the system decides where controller input goes from the window down, before it
+// reaches this view, so the interaction on self.view alone isn't enough. Without one on the window,
+// the controller drives UIKit focus and ControllerSupport's handlers get nothing. SDL does the same.
+- (void)claimControllerForWindow {
+    if (@available(iOS 18.0, *)) {
+        UIWindow* window = self.view.window;
+        if (window == nil || _windowControllerInteraction.view == window) {
+            return;
+        }
+        [self releaseControllerFromWindow];
+        GCEventInteraction* interaction = [[GCEventInteraction alloc] init];
+        interaction.handledEventTypes = GCUIEventTypeGamepad;
+        [window addInteraction:interaction];
+        _windowControllerInteraction = interaction;
+        Log(LOG_I, @"Gamepad input goes to the stream");
+    }
+}
+
+- (void)releaseControllerFromWindow {
+    if (_windowControllerInteraction != nil) {
+        [_windowControllerInteraction.view removeInteraction:_windowControllerInteraction];
+        _windowControllerInteraction = nil;
+    }
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    [self releaseControllerFromWindow];
+}
+#endif
+
 - (void)willMoveToParentViewController:(UIViewController *)parent {
     // Only cleanup when we're being destroyed
     if (parent == nil) {
+#if !TARGET_OS_TV
+        [self releaseControllerFromWindow];
+#endif
         [_controllerSupport cleanup];
         [UIApplication sharedApplication].idleTimerDisabled = NO;
         [_streamMan stopStream];
