@@ -13,7 +13,6 @@
 #import "DataManager.h"
 #import "DiscoveryWorker.h"
 #import "ServerInfoResponse.h"
-#import "IdManager.h"
 
 @import Network;
 
@@ -28,7 +27,6 @@
     id<DiscoveryCallback> _callback;
     MDNSManager* _mdnsMan;
     NSOperationQueue* _opQueue;
-    NSString* _uniqueId;
     NSData* _cert;
     BOOL shouldDiscover;
     nw_path_monitor_t _pathMonitor;
@@ -52,7 +50,6 @@
     _opQueue = [[NSOperationQueue alloc] init];
     _mdnsMan = [[MDNSManager alloc] initWithCallback:self];
     [CryptoManager generateKeyPairUsingSSL];
-    _uniqueId = [IdManager getUniqueId];
     _cert = [CryptoManager readCertFromFile];
     
     // Check every PC right away when Wi-Fi comes back or the network
@@ -404,7 +401,7 @@
 }
 
 - (NSOperation*) createWorkerForHost:(TemporaryHost*)host {
-    DiscoveryWorker* worker = [[DiscoveryWorker alloc] initWithHost:host uniqueId:_uniqueId];
+    DiscoveryWorker* worker = [[DiscoveryWorker alloc] initWithHost:host];
     return worker;
 }
 

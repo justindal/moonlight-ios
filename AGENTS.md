@@ -5,7 +5,7 @@ Guidance for coding agents working in this repo. `CLAUDE.md` imports this file.
 ## Project
 
 Moonlight for iOS, iPadOS and tvOS: a game streaming client for Sunshine and NVIDIA GameStream.
-Objective-C, UIKit and storyboards, with a little Swift (X1Kit). C streaming core in `moonlight-common/moonlight-common-c`.
+Objective-C and UIKit, with SwiftUI screens. C streaming core in `moonlight-common/moonlight-common-c`.
 
 ## Layout
 
@@ -15,7 +15,7 @@ Objective-C, UIKit and storyboards, with a little Swift (X1Kit). C streaming cor
   - `ViewControllers/`, `Stream/` (video/audio), `Input/`, `Network/`, `Database/`, `Crypto/`
 - `Moonlight TV/`: tvOS `Info.plist`, `main.m`, `Base.lproj/Main.storyboard`, `Settings.bundle`
 - `iPhone.storyboard`, `iPad.storyboard`, `Launch Screen.xib`: iOS UI at the repo root
-- `moonlight-common/moonlight-common-c`, `X1Kit`: git submodules
+- `moonlight-common/moonlight-common-c`: git submodule
 - `libs/`: prebuilt SDL3, FFmpeg, opus, libexpat (gitignored, fetched by `setup-deps.py`)
 - OpenSSL comes from Swift Package Manager
 

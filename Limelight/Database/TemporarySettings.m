@@ -28,7 +28,6 @@
     self.optimizeGames = profile.optimizeGames;
     self.multiController = settings.multiController;
     self.swapABXYButtons = settings.swapABXYButtons;
-    self.btMouseSupport = settings.btMouseSupport;
     self.statsOverlay = settings.statsOverlay;
 #if TARGET_OS_TV
     self.onscreenControls = [NSNumber numberWithInteger:OnScreenControlsLevelOff];

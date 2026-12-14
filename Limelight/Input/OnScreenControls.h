@@ -32,7 +32,8 @@ typedef NS_ENUM(NSInteger, OnScreenControlsLevel) {
 - (void) setLevel:(OnScreenControlsLevel)level;
 - (OnScreenControlsLevel) getLevel;
 - (void) show;
-- (void) viewSizeChanged;
+// Call from the view's layoutSubviews. Moves the controls when the view's size or folds change.
+- (void) updateLayout;
 // Reads the layout saved by the on-screen controls editor again and redraws.
 - (void) reloadLayout;
 

@@ -146,11 +146,6 @@ final class SettingsStore {
         set { update { settings.swapABXYButtons = newValue } }
     }
 
-    var btMouseSupport: Bool {
-        get { _ = revision; return settings.btMouseSupport }
-        set { update { settings.btMouseSupport = newValue } }
-    }
-
     /// Asks the PC for full color resolution. Kept on the device, not in a profile.
     enum VirtualDisplay: Int, CaseIterable, Identifiable {
         case pcDefault = 0, on = 1, off = 2

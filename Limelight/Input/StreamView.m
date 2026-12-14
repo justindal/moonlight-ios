@@ -20,8 +20,6 @@
 #endif
 #import "KeyboardInputField.h"
 
-static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
-
 @implementation StreamView {
     OnScreenControls* onScreenControls;
     // A shortcut's key, whose release stays off the PC
@@ -49,7 +47,6 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 #endif
     
     float streamAspectRatio;
-    CGSize lastLayoutSize;
     
     // iOS 13.4 mouse support
     NSInteger lastMouseButtonMask;
@@ -57,16 +54,15 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     float lastMouseY;
     CGPoint lastScrollTranslation;
     
-    // Citrix X1 mouse support
-    X1Mouse* x1mouse;
-    double accumulatedMouseDeltaX;
-    double accumulatedMouseDeltaY;
-    
     UIResponder* touchHandler;
     
     id<UserInteractionDelegate> interactionDelegate;
+    __weak ControllerSupport* controllerSupport;
     NSTimer* interactionTimer;
     BOOL hasUserInteracted;
+#if !TARGET_OS_TV
+    NSInteger lastHingeStatus;
+#endif
     
     NSDictionary<NSString *, NSNumber *> *dictCodes;
 }
@@ -75,6 +71,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
      interactionDelegate:(id<UserInteractionDelegate>)interactionDelegate
                   config:(StreamConfiguration*)streamConfig {
     self->interactionDelegate = interactionDelegate;
+    self->controllerSupport = controllerSupport;
     self->streamAspectRatio = (float)streamConfig.width / (float)streamConfig.height;
     
     TemporarySettings* settings = [[[DataManager alloc] init] getSettings];
@@ -149,14 +146,24 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 #endif
     
     [self addInteraction:[[UIPencilInteraction alloc] initWithDelegate:self]];
-#endif
-    
-    x1mouse = [[X1Mouse alloc] init];
-    x1mouse.delegate = self;
-    
-    if (settings.btMouseSupport) {
-        [x1mouse start];
+
+    if (@available(iOS 27.1, *)) {
+        lastHingeStatus = UIHingeStatusUnknown;
+        __weak typeof(self) weakSelf = self;
+        UIHingeInteraction *hingeInteraction = [[UIHingeInteraction alloc] initWithUpdateHandler:^(UIHingeInteraction *interaction, UIHingeInteractionUpdate *update) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (strongSelf == nil) {
+                return;
+            }
+            UIHingeStatus status = update.hinge != nil ? update.hinge.status : UIHingeStatusUnknown;
+            if (status != strongSelf->lastHingeStatus) {
+                strongSelf->lastHingeStatus = status;
+                [strongSelf->onScreenControls updateLayout];
+            }
+        }];
+        [self addInteraction:hingeInteraction];
     }
+#endif
     
     // This is critical to ensure keyboard events are delivered to this
     // StreamView and not our parent UIView, especially on tvOS.
@@ -340,11 +347,8 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     [CATransaction commit];
     
 #if !TARGET_OS_TV
-    if (!CGSizeEqualToSize(self.bounds.size, lastLayoutSize)) {
-        [onScreenControls viewSizeChanged];
-    }
+    [onScreenControls updateLayout];
 #endif
-    lastLayoutSize = self.bounds.size;
 }
 
 - (void) setFillsScreen:(BOOL)fillsScreen {
@@ -741,11 +745,14 @@ static float getPressureFromTouch(UITouch* touch) {
     if (@available(iOS 13.4, *)) {
         UITouch* touch = [touches anyObject];
         if (touch.type == UITouchTypeIndirectPointer) {
-            if (@available(iOS 14.0, *)) {
-                if ([GCMouse current] != nil) {
-                    // We'll handle this with GCMouse. Do nothing here.
-                    return YES;
-                }
+            // iPhone only supports mice through AssistiveTouch, which doesn't always
+            // give us the mouse buttons through GCMouse. Use these button events until
+            // GCMouse delivers one, so each click isn't sent to the host twice.
+            if ([GCMouse current] != nil &&
+                ([UIDevice currentDevice].userInterfaceIdiom != UIUserInterfaceIdiomPhone ||
+                 [controllerSupport hasReceivedMouseButtonEvents])) {
+                // We'll handle this with GCMouse. Do nothing here.
+                return YES;
             }
             
             UIEventButtonMask normalizedButtonMask;
@@ -917,6 +924,9 @@ static float getPressureFromTouch(UITouch* touch) {
         return;
     }
 #endif
+    // Release any on-screen controls held by these touches, so they don't
+    // keep a stick deflected after the system cancels the touches
+    [onScreenControls handleTouchUpEvent:touches];
     [touchHandler touchesCancelled:touches withEvent:event];
     [self handleMouseButtonEvent:BUTTON_ACTION_RELEASE
                       forTouches:touches
@@ -934,7 +944,7 @@ static float getPressureFromTouch(UITouch* touch) {
     // NB: It is important for functionality (not just optimization) to only
     // send it if the value has changed. We will receive one of these events
     // any time the user presses a modifier key, which can result in errant
-    // mouse motion when using a Citrix X1 mouse.
+    // mouse motion.
     if (normalizedLocation.x != lastMouseX || normalizedLocation.y != lastMouseY || !isMouse) {
         if (lastMouseX != 0 || lastMouseY != 0 || !isMouse) {
             LiSendMousePositionEvent(normalizedLocation.x, normalizedLocation.y, videoSize.width, videoSize.height);
@@ -952,7 +962,12 @@ static float getPressureFromTouch(UITouch* touch) {
                           defaultRegion:(UIPointerRegion *)defaultRegion API_AVAILABLE(ios(13.4)) {
     if (@available(iOS 14.0, *)) {
         if ([GCMouse current] != nil) {
-            // We'll handle this with GCMouse. Do nothing here.
+            // We'll handle this with GCMouse. On iPhone, the system pointer comes from
+            // AssistiveTouch, so keep it hidden over the stream (see styleForRegion)
+            // instead of showing it in addition to the host's cursor.
+            if ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
+                return [UIPointerRegion regionWithRect:self.bounds identifier:nil];
+            }
             return nil;
         }
     }
@@ -967,8 +982,8 @@ static float getPressureFromTouch(UITouch* touch) {
         [self updateCursorLocation:request.location isMouse:YES];
     }
     
-    // The pointer interaction should cover the video region only
-    return [UIPointerRegion regionWithRect:CGRectMake(videoOrigin.x, videoOrigin.y, videoSize.width, videoSize.height) identifier:nil];
+    // The pointer interaction should cover the visible video region only
+    return [UIPointerRegion regionWithRect:CGRectIntersection(CGRectMake(videoOrigin.x, videoOrigin.y, videoSize.width, videoSize.height), self.bounds) identifier:nil];
 }
 
 - (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction styleForRegion:(UIPointerRegion *)region  API_AVAILABLE(ios(13.4)) {
@@ -1240,53 +1255,6 @@ static float getPressureFromTouch(UITouch* touch) {
     
     [self addCapturedShortcuts:commands];
     return commands;
-}
-
-- (void)connectedStateDidChangeWithIdentifier:(NSUUID * _Nonnull)identifier isConnected:(BOOL)isConnected {
-    NSLog(@"Citrix X1 mouse state change: %@ -> %s",
-          identifier, isConnected ? "connected" : "disconnected");
-}
-
-- (void)mouseDidMoveWithIdentifier:(NSUUID * _Nonnull)identifier deltaX:(int16_t)deltaX deltaY:(int16_t)deltaY {
-    accumulatedMouseDeltaX += deltaX / X1_MOUSE_SPEED_DIVISOR;
-    accumulatedMouseDeltaY += deltaY / X1_MOUSE_SPEED_DIVISOR;
-    
-    short shortX = (short)accumulatedMouseDeltaX;
-    short shortY = (short)accumulatedMouseDeltaY;
-    
-    if (shortX == 0 && shortY == 0) {
-        return;
-    }
-    
-    LiSendMouseMoveEvent(shortX, shortY);
-    
-    accumulatedMouseDeltaX -= shortX;
-    accumulatedMouseDeltaY -= shortY;
-}
-
-- (int) buttonFromX1ButtonCode:(enum X1MouseButton)button {
-    switch (button) {
-        case X1MouseButtonLeft:
-            return BUTTON_LEFT;
-        case X1MouseButtonRight:
-            return BUTTON_RIGHT;
-        case X1MouseButtonMiddle:
-            return BUTTON_MIDDLE;
-        default:
-            return -1;
-    }
-}
-
-- (void)mouseDownWithIdentifier:(NSUUID * _Nonnull)identifier button:(enum X1MouseButton)button {
-    LiSendMouseButtonEvent(BUTTON_ACTION_PRESS, [self buttonFromX1ButtonCode:button]);
-}
-
-- (void)mouseUpWithIdentifier:(NSUUID * _Nonnull)identifier button:(enum X1MouseButton)button {
-    LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, [self buttonFromX1ButtonCode:button]);
-}
-
-- (void)wheelDidScrollWithIdentifier:(NSUUID * _Nonnull)identifier deltaZ:(int8_t)deltaZ {
-    InputPreferencesSendScroll(deltaZ * 120);
 }
 
 #if !TARGET_OS_TV

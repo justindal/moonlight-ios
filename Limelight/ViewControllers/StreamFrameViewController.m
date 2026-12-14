@@ -47,6 +47,13 @@
 @end
 #endif
 
+#if !TARGET_OS_TV
+// How far a swipe from the left edge must go to end the stream. Taps and short
+// drags near the edge (like on a dock at the side of the host's desktop) stay
+// well under this, while a deliberate swipe easily covers it.
+static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
+#endif
+
 @implementation StreamFrameViewController {
     UIViewController *_overlayController;
     ControllerSupport *_controllerSupport;
@@ -157,10 +164,11 @@
     _spinner = [[UIActivityIndicatorView alloc] init];
     [_spinner setUserInteractionEnabled:NO];
 #if TARGET_OS_TV
-    [_spinner setActivityIndicatorViewStyle:UIActivityIndicatorViewStyleWhiteLarge];
+    [_spinner setActivityIndicatorViewStyle:UIActivityIndicatorViewStyleLarge];
 #else
-    [_spinner setActivityIndicatorViewStyle:UIActivityIndicatorViewStyleWhite];
+    [_spinner setActivityIndicatorViewStyle:UIActivityIndicatorViewStyleMedium];
 #endif
+    [_spinner setColor:[UIColor whiteColor]];
     [_spinner sizeToFit];
     [_spinner startAnimating];
     _spinner.center = CGPointMake(self.view.frame.size.width / 2, self.view.frame.size.height / 2 - _stageLabel.frame.size.height - _spinner.frame.size.height);
@@ -190,8 +198,13 @@
     [self.view addGestureRecognizer:_playPauseTapGestureRecognizer];
 
 #else
-    _exitSwipeRecognizer = [[UIScreenEdgePanGestureRecognizer alloc] initWithTarget:self action:@selector(edgeSwiped)];
+    _exitSwipeRecognizer = [[UIScreenEdgePanGestureRecognizer alloc] initWithTarget:self action:@selector(edgeSwiped:)];
     _exitSwipeRecognizer.edges = UIRectEdgeLeft;
+    
+    // Only a finger can swipe to end the stream, so dragging a mouse
+    // along the edge of the screen won't end it
+    _exitSwipeRecognizer.allowedTouchTypes = @[@(UITouchTypeDirect)];
+    
     _exitSwipeRecognizer.delaysTouchesBegan = NO;
     _exitSwipeRecognizer.delaysTouchesEnded = NO;
     
@@ -566,13 +579,20 @@
     [self returnToMainFrame];
 }
 
-- (void)edgeSwiped {
-    if (self.overlay != nil) {
 #if !TARGET_OS_TV
-        if (_exitSwipeRecognizer.state == UIGestureRecognizerStateBegan) {
+- (void)edgeSwiped:(UIScreenEdgePanGestureRecognizer*)gesture {
+    if (self.overlay != nil) {
+        if (gesture.state == UIGestureRecognizerStateBegan) {
             [self.overlay openMenu];
         }
-#endif
+        return;
+    }
+
+    // Wait for a deliberate swipe, so a tap or short drag near the edge of
+    // the screen (like on a dock at the side of the host's desktop) doesn't
+    // end the stream
+    if (gesture.state != UIGestureRecognizerStateEnded ||
+        [gesture translationInView:self.view].x < MIN_EXIT_SWIPE_DISTANCE) {
         return;
     }
     
@@ -580,6 +600,7 @@
     
     [self returnToMainFrame];
 }
+#endif
 
 - (void) connectionStarted {
     Log(LOG_I, @"Connection started");
@@ -894,29 +915,27 @@
 
 - (void) updatePreferredDisplayMode:(BOOL)streamActive {
 #if TARGET_OS_TV
-    if (@available(tvOS 11.2, *)) {
-        UIWindow* window = self.view.window ?: [SceneDelegate activeWindow];
-        AVDisplayManager* displayManager = [window avDisplayManager];
+    UIWindow* window = self.view.window ?: [SceneDelegate activeWindow];
+    AVDisplayManager* displayManager = [window avDisplayManager];
+    
+    // This logic comes from Kodi and MrMC
+    if (streamActive) {
+        int dynamicRange;
         
-        // This logic comes from Kodi and MrMC
-        if (streamActive) {
-            int dynamicRange;
-            
-            if (LiGetCurrentHostDisplayHdrMode()) {
-                dynamicRange = 2; // HDR10
-            }
-            else {
-                dynamicRange = 0; // SDR
-            }
-            
-            AVDisplayCriteria* displayCriteria = [[AVDisplayCriteria alloc] initWithRefreshRate:[_settings.framerate floatValue]
-                                                                              videoDynamicRange:dynamicRange];
-            displayManager.preferredDisplayCriteria = displayCriteria;
+        if (LiGetCurrentHostDisplayHdrMode()) {
+            dynamicRange = 2; // HDR10
         }
         else {
-            // Switch back to the default display mode
-            displayManager.preferredDisplayCriteria = nil;
+            dynamicRange = 0; // SDR
         }
+        
+        AVDisplayCriteria* displayCriteria = [[AVDisplayCriteria alloc] initWithRefreshRate:[_settings.framerate floatValue]
+                                                                          videoDynamicRange:dynamicRange];
+        displayManager.preferredDisplayCriteria = displayCriteria;
+    }
+    else {
+        // Switch back to the default display mode
+        displayManager.preferredDisplayCriteria = nil;
     }
 #endif
 }
@@ -1332,17 +1351,13 @@
 
 - (void)gamepadPresenceChanged {
 #if !TARGET_OS_TV
-    if (@available(iOS 11.0, *)) {
-        [self setNeedsUpdateOfHomeIndicatorAutoHidden];
-    }
+    [self setNeedsUpdateOfHomeIndicatorAutoHidden];
 #endif
 }
 
 - (void)mousePresenceChanged {
 #if !TARGET_OS_TV
-    if (@available(iOS 14.0, *)) {
-        [self setNeedsUpdateOfPrefersPointerLocked];
-    }
+    [self setNeedsUpdateOfPrefersPointerLocked];
 #endif
 }
 
@@ -1446,9 +1461,7 @@
     // we willingly give up home bar hiding preference.
     _userIsInteracting = YES;
 #if !TARGET_OS_TV
-    if (@available(iOS 11.0, *)) {
-        [self setNeedsUpdateOfHomeIndicatorAutoHidden];
-    }
+    [self setNeedsUpdateOfHomeIndicatorAutoHidden];
 #endif
 }
 
@@ -1456,9 +1469,7 @@
     // Enable home bar hiding again if conditions allow
     _userIsInteracting = NO;
 #if !TARGET_OS_TV
-    if (@available(iOS 11.0, *)) {
-        [self setNeedsUpdateOfHomeIndicatorAutoHidden];
-    }
+    [self setNeedsUpdateOfHomeIndicatorAutoHidden];
 #endif
 }
 
@@ -1485,8 +1496,10 @@
     return NO;
 }
 
-- (BOOL)shouldAutorotate {
-    return YES;
+- (UIVerticalBarBehavior)preferredVerticalBarBehavior API_AVAILABLE(ios(27.1)) {
+    // The stream is fullscreen video, so keep the vertical bar on
+    // displays like the inner display of iPhone Duo out of the way
+    return UIVerticalBarBehaviorDisabled;
 }
 
 // The app's screens rotate to portrait, but streams stay landscape like the PC's display

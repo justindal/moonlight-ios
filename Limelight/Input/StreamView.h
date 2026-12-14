@@ -25,9 +25,9 @@
 @end
 
 #if TARGET_OS_TV
-@interface StreamView : UIView <X1KitMouseDelegate, UITextFieldDelegate>
+@interface StreamView : UIView <UITextFieldDelegate>
 #else
-@interface StreamView : UIView <X1KitMouseDelegate, UITextFieldDelegate, UIPointerInteractionDelegate, UIPencilInteractionDelegate>
+@interface StreamView : UIView <UITextFieldDelegate, UIPointerInteractionDelegate, UIPencilInteractionDelegate>
 #endif
 
 - (void) setupStreamView:(ControllerSupport*)controllerSupport

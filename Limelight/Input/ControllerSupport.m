@@ -39,6 +39,7 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
 #define MAX_MAGNITUDE(x, y) (abs(x) > abs(y) ? (x) : (y))
 
 @implementation ControllerSupport {
+    BOOL _receivedMouseButtonEvents;
     id _controllerConnectObserver;
     id _controllerDisconnectObserver;
     id _mouseConnectObserver;
@@ -1156,6 +1157,11 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
     return mask;
 }
 
+-(BOOL) hasReceivedMouseButtonEvents
+{
+    return _receivedMouseButtonEvents;
+}
+
 -(NSUInteger) getConnectedGamepadCount
 {
     [_controllersLock lock];
@@ -1200,23 +1206,28 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
     };
 
     mouse.mouseInput.leftButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+        self->_receivedMouseButtonEvents = YES;
         LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
     };
     mouse.mouseInput.middleButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+        self->_receivedMouseButtonEvents = YES;
         LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_MIDDLE);
     };
     mouse.mouseInput.rightButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+        self->_receivedMouseButtonEvents = YES;
         LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
     };
 
     if (mouse.mouseInput.auxiliaryButtons != nil) {
         if (mouse.mouseInput.auxiliaryButtons.count >= 1) {
             mouse.mouseInput.auxiliaryButtons[0].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+                self->_receivedMouseButtonEvents = YES;
                 LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X1);
             };
         }
         if (mouse.mouseInput.auxiliaryButtons.count >= 2) {
             mouse.mouseInput.auxiliaryButtons[1].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+                self->_receivedMouseButtonEvents = YES;
                 LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X2);
             };
         }
@@ -1443,6 +1454,7 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
 
         // Unregister for mouse events
         [self unregisterMouseCallbacks: mouse];
+        self->_receivedMouseButtonEvents = NO;
 
         // Re-evaluate the on-screen control mode
         [self updateAutoOnScreenControlMode];

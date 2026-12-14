@@ -361,11 +361,6 @@ private struct KeyboardMouseView: View {
                 Text("Swapping makes Mac shortcuts like Command-C work on the PC.")
                 #endif
             }
-            Section {
-                Toggle("Citrix X1 Mouse Support", isOn: $store.btMouseSupport)
-            } footer: {
-                Text("Use a Citrix X1 Bluetooth mouse as a mouse on the PC.")
-            }
         }
         .formTint()
         .navigationTitle("Keyboard & Mouse")

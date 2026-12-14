@@ -711,6 +711,7 @@ final class HostStore: NSObject {
                 return
             }
             serverInfo.populateHost(host)
+            http.setUseTrueUid(!host.isNvidiaServerSoftware)
 
             if host.pairState == .paired {
                 await self.finishPairing()
