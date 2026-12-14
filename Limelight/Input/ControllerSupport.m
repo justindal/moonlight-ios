@@ -1182,7 +1182,12 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
 }
 
 -(void) registerMouseCallbacks:(GCMouse*) mouse {
+    // While the stream menu is open, the mouse works the menu and nothing reaches the PC.
+    // Releases still go through, so a button held when the menu opened doesn't stay down.
     mouse.mouseInput.mouseMovedHandler = ^(GCMouseInput * _Nonnull mouse, float deltaX, float deltaY) {
+        if (self.inputPaused) {
+            return;
+        }
         self->accumulatedDeltaX += deltaX / MOUSE_SPEED_DIVISOR;
         self->accumulatedDeltaY += -deltaY / MOUSE_SPEED_DIVISOR;
 
@@ -1198,23 +1203,38 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
     };
 
     mouse.mouseInput.leftButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+        if (pressed && self.inputPaused) {
+            return;
+        }
         LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
     };
     mouse.mouseInput.middleButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+        if (pressed && self.inputPaused) {
+            return;
+        }
         LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_MIDDLE);
     };
     mouse.mouseInput.rightButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+        if (pressed && self.inputPaused) {
+            return;
+        }
         LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
     };
 
     if (mouse.mouseInput.auxiliaryButtons != nil) {
         if (mouse.mouseInput.auxiliaryButtons.count >= 1) {
             mouse.mouseInput.auxiliaryButtons[0].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+                if (pressed && self.inputPaused) {
+                    return;
+                }
                 LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X1);
             };
         }
         if (mouse.mouseInput.auxiliaryButtons.count >= 2) {
             mouse.mouseInput.auxiliaryButtons[1].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+                if (pressed && self.inputPaused) {
+                    return;
+                }
                 LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X2);
             };
         }
@@ -1226,6 +1246,9 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
     // GCMouse for mice, so we will have to just use it and hope for the best.
 #if TARGET_OS_TV
     mouse.mouseInput.scroll.xAxis.valueChangedHandler = ^(GCControllerAxisInput * _Nonnull axis, float value) {
+        if (self.inputPaused) {
+            return;
+        }
         self->accumulatedScrollX += value;
 
         short truncatedScrollX = (short)self->accumulatedScrollX;
@@ -1238,6 +1261,9 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
         }
     };
     mouse.mouseInput.scroll.yAxis.valueChangedHandler = ^(GCControllerAxisInput * _Nonnull axis, float value) {
+        if (self.inputPaused) {
+            return;
+        }
         self->accumulatedScrollY += value;
 
         short truncatedScrollY = (short)self->accumulatedScrollY;
