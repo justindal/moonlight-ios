@@ -97,6 +97,11 @@
     // Hands the controller to the Game Controller framework for the whole window while streaming
     id<UIInteraction> _windowControllerInteraction;
 #endif
+#if TARGET_OS_MACCATALYST
+    // The window went full screen for this stream, so it goes back when the stream ends
+    BOOL _autoFullScreenChecked;
+    BOOL _enteredFullScreen;
+#endif
 }
 
 - (void)viewDidAppear:(BOOL)animated
@@ -111,7 +116,44 @@
 #if !TARGET_OS_TV
     [(MainNavigationController*)self.navigationController topViewControllerPreferencesDidChange];
 #endif
+
+#if TARGET_OS_MACCATALYST
+    if (!_autoFullScreenChecked) {
+        _autoFullScreenChecked = YES;
+        if (![[NSUserDefaults standardUserDefaults] boolForKey:@"disableAutoFullScreen"]) {
+            _enteredFullScreen = [self setWindowFullScreen:YES];
+        }
+    }
+#endif
 }
+
+#if TARGET_OS_MACCATALYST
+// UIKit can tell whether a Mac window is full screen but can't change it, so ask the AppKit window
+- (BOOL)setWindowFullScreen:(BOOL)fullScreen {
+    UIWindow *window = self.view.window;
+    UIWindowScene *scene = window.windowScene;
+    if (scene == nil || scene.isFullScreen == fullScreen || (scene.sizeRestrictions != nil && !scene.sizeRestrictions.allowsFullScreen)) {
+        return NO;
+    }
+
+    id app = [NSClassFromString(@"NSApplication") valueForKey:@"sharedApplication"];
+    id nsWindow = nil;
+    SEL uiWindowsSelector = NSSelectorFromString(@"uiWindows");
+    for (id candidate in [app valueForKey:@"windows"]) {
+        if ([candidate respondsToSelector:uiWindowsSelector] && [[candidate valueForKey:@"uiWindows"] containsObject:window]) {
+            nsWindow = candidate;
+            break;
+        }
+    }
+
+    SEL toggle = NSSelectorFromString(@"toggleFullScreen:");
+    if (![nsWindow respondsToSelector:toggle]) {
+        return NO;
+    }
+    ((void (*)(id, SEL, id))[nsWindow methodForSelector:toggle])(nsWindow, toggle, nil);
+    return YES;
+}
+#endif
 
 #if TARGET_OS_TV
 - (void)controllerPauseButtonPressed:(id)sender { }
@@ -486,6 +528,14 @@
         [layer removeFromSuperlayer];
     }
     _externalVideoLayers = nil;
+#endif
+
+#if TARGET_OS_MACCATALYST
+    // Leave full screen only if this stream entered it, and the user hasn't left it already
+    if (_enteredFullScreen) {
+        _enteredFullScreen = NO;
+        [self setWindowFullScreen:NO];
+    }
 #endif
     
     // Reset display mode back to default
