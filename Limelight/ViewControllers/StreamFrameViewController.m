@@ -87,6 +87,9 @@
     AVPictureInPictureController *_pipController;
     BOOL _pipActive;
     BOOL _menuPausedInput;
+    // This window isn't the one taking input, such as when another app or window is in front
+    BOOL _unfocused;
+    BOOL _sceneInactive;
     // Video layers shown on an external display instead of this screen
     NSArray<CALayer*> *_externalVideoLayers;
     UILabel *_externalDisplayLabel;
@@ -231,6 +234,16 @@
                                              selector: @selector(applicationDidEnterBackground:)
                                                  name: UIApplicationDidEnterBackgroundNotification
                                                object: nil];
+
+#if !TARGET_OS_TV
+    for (NSNotificationName name in @[UISceneWillDeactivateNotification, UISceneDidActivateNotification,
+                                      UIWindowDidBecomeKeyNotification, UIWindowDidResignKeyNotification]) {
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(focusChanged:)
+                                                     name:name
+                                                   object:nil];
+    }
+#endif
 
 #if 0
     // FIXME: This doesn't work reliably on iPad for some reason. Showing and hiding the keyboard
@@ -1191,7 +1204,7 @@
 
 - (void)pictureInPictureControllerDidStopPictureInPicture:(AVPictureInPictureController *)controller {
     _pipActive = NO;
-    _controllerSupport.inputPaused = _menuPausedInput;
+    [self applyInputPause];
     if ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground) {
         // Closed from another app, so end the stream like leaving the app would
         Log(LOG_I, @"Picture in Picture closed in the background, ending the stream");
@@ -1344,19 +1357,52 @@
 - (void)setInputPaused:(BOOL)paused {
 #if !TARGET_OS_TV
     _menuPausedInput = paused;
-#endif
+    [self applyInputPause];
+#else
     _controllerSupport.inputPaused = paused;
     _streamView.inputPaused = paused;
-#if !TARGET_OS_TV
-    // Free the pointer while the menu is open, so it can be clicked
-    [self setNeedsUpdateOfPrefersPointerLocked];
-    [self.navigationController setNeedsUpdateOfPrefersPointerLocked];
 #endif
     if (!paused) {
         // Typing goes to the PC again, even if the menu took keyboard focus
         [_streamView becomeFirstResponder];
     }
 }
+
+#if !TARGET_OS_TV
+// Input reaches the PC only while the menu is closed and this window has focus
+- (void)applyInputPause {
+    BOOL paused = _menuPausedInput || _unfocused;
+    _controllerSupport.inputPaused = paused || _pipActive;
+    _streamView.inputPaused = paused;
+    // Free the pointer while input is held, so the menu or another app can use it
+    [self setNeedsUpdateOfPrefersPointerLocked];
+    [self.navigationController setNeedsUpdateOfPrefersPointerLocked];
+}
+
+// Another app or window took focus, or this one got it back
+- (void)focusChanged:(NSNotification *)notification {
+    UIWindow *window = self.view.window;
+    if (window == nil || (notification.object != window && notification.object != window.windowScene)) {
+        return;
+    }
+    if ([notification.name isEqualToString:UISceneWillDeactivateNotification]) {
+        _sceneInactive = YES;
+    } else if ([notification.name isEqualToString:UISceneDidActivateNotification]) {
+        _sceneInactive = NO;
+    }
+
+    BOOL unfocused = _sceneInactive || !window.isKeyWindow;
+    if (unfocused == _unfocused) {
+        return;
+    }
+    _unfocused = unfocused;
+    Log(LOG_I, unfocused ? @"Stream lost focus, holding input" : @"Stream has focus again");
+    [self applyInputPause];
+    if (!unfocused && !_menuPausedInput) {
+        [_streamView becomeFirstResponder];
+    }
+}
+#endif
 
 - (BOOL)supportsOnScreenControls {
     return [_streamView supportsOnScreenControls];
@@ -1607,7 +1653,7 @@ static __weak StreamFrameViewController* activeStream;
     // Pointer lock breaks the UIKit mouse APIs, which is a problem because
     // GCMouse is horribly broken on iOS 14.0 for certain mice. Only lock
     // the cursor if there is a GCMouse present.
-    return !_menuPausedInput && [GCMouse mice].count > 0;
+    return !_menuPausedInput && !_unfocused && [GCMouse mice].count > 0;
 }
 #endif
 

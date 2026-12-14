@@ -12,6 +12,31 @@
 
 @implementation KeyboardSupport
 
+// Keys the PC has seen go down and not yet up. Main thread only.
+static NSMutableSet<NSNumber*>* heldKeys(void) {
+    static NSMutableSet<NSNumber*>* keys;
+    if (keys == nil) {
+        keys = [[NSMutableSet alloc] init];
+    }
+    return keys;
+}
+
++ (void)sendKey:(short)keyCode down:(BOOL)down modifiers:(char)modifierFlags {
+    if (down) {
+        [heldKeys() addObject:@(keyCode)];
+    } else {
+        [heldKeys() removeObject:@(keyCode)];
+    }
+    LiSendKeyboardEvent(keyCode, down ? KEY_ACTION_DOWN : KEY_ACTION_UP, modifierFlags);
+}
+
++ (void)releaseAllKeys {
+    for (NSNumber* keyCode in heldKeys().allObjects) {
+        LiSendKeyboardEvent(keyCode.shortValue, KEY_ACTION_UP, 0);
+    }
+    [heldKeys() removeAllObjects];
+}
+
 + (BOOL)sendKeyEventForPress:(UIPress*)press down:(BOOL)down {
     if (press.key != nil) {
         return [KeyboardSupport sendKeyEvent:press.key down:down];
@@ -42,9 +67,7 @@
                 return NO;
         }
         
-        LiSendKeyboardEvent(0x8000 | keyCode,
-                            down ? KEY_ACTION_DOWN : KEY_ACTION_UP,
-                            0);
+        [KeyboardSupport sendKey:(short)(0x8000 | keyCode) down:down modifiers:0];
         
         return YES;
 #endif
@@ -281,9 +304,7 @@
         }
     }
     
-    LiSendKeyboardEvent(0x8000 | keyCode,
-                        down ? KEY_ACTION_DOWN : KEY_ACTION_UP,
-                        modifierFlags);
+    [KeyboardSupport sendKey:(short)(0x8000 | keyCode) down:down modifiers:modifierFlags];
     return true;
 }
 

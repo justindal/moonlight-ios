@@ -19,6 +19,8 @@ struct KeyEvent {
 + (BOOL)sendKeyEventForPress:(UIPress*)press down:(BOOL)down;
 + (BOOL)sendKeyEvent:(UIKey*)key down:(BOOL)down;
 + (void)sendKeyCommand:(UIKeyCommand*)command;
+// Lets go of every key the PC still has down, such as when the stream loses focus
++ (void)releaseAllKeys;
 + (struct KeyEvent) translateKeyEvent:(unichar) inputChar withModifierFlags:(UIKeyModifierFlags)modifierFlags;
 
 @end

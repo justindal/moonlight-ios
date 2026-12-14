@@ -62,6 +62,8 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
     float accumulatedDeltaY;
     float accumulatedScrollX;
     float accumulatedScrollY;
+    // GCMouse buttons the PC has seen pressed, by 1 << BUTTON_*
+    int _mouseButtonsDown;
 
     OnScreenControls *_osc;
     Controller *_oscController;
@@ -1181,9 +1183,26 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
 #endif
 }
 
+// Main thread. While input is paused, presses stay here. Pausing lets go of what's held.
+-(void) mouseButton:(int)button pressed:(BOOL)pressed
+{
+    int flag = 1 << button;
+    if (pressed) {
+        if (self.inputPaused) {
+            return;
+        }
+        _mouseButtonsDown |= flag;
+    } else {
+        if (!(_mouseButtonsDown & flag)) {
+            return;
+        }
+        _mouseButtonsDown &= ~flag;
+    }
+    LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, button);
+}
+
 -(void) registerMouseCallbacks:(GCMouse*) mouse {
-    // While the stream menu is open, the mouse works the menu and nothing reaches the PC.
-    // Releases still go through, so a button held when the menu opened doesn't stay down.
+    // While the stream menu is open or the window isn't focused, the mouse stays here
     mouse.mouseInput.mouseMovedHandler = ^(GCMouseInput * _Nonnull mouse, float deltaX, float deltaY) {
         if (self.inputPaused) {
             return;
@@ -1203,39 +1222,24 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
     };
 
     mouse.mouseInput.leftButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        if (pressed && self.inputPaused) {
-            return;
-        }
-        LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+        [self mouseButton:BUTTON_LEFT pressed:pressed];
     };
     mouse.mouseInput.middleButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        if (pressed && self.inputPaused) {
-            return;
-        }
-        LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_MIDDLE);
+        [self mouseButton:BUTTON_MIDDLE pressed:pressed];
     };
     mouse.mouseInput.rightButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        if (pressed && self.inputPaused) {
-            return;
-        }
-        LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+        [self mouseButton:BUTTON_RIGHT pressed:pressed];
     };
 
     if (mouse.mouseInput.auxiliaryButtons != nil) {
         if (mouse.mouseInput.auxiliaryButtons.count >= 1) {
             mouse.mouseInput.auxiliaryButtons[0].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-                if (pressed && self.inputPaused) {
-                    return;
-                }
-                LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X1);
+                [self mouseButton:BUTTON_X1 pressed:pressed];
             };
         }
         if (mouse.mouseInput.auxiliaryButtons.count >= 2) {
             mouse.mouseInput.auxiliaryButtons[1].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-                if (pressed && self.inputPaused) {
-                    return;
-                }
-                LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X2);
+                [self mouseButton:BUTTON_X2 pressed:pressed];
             };
         }
     }
@@ -1522,6 +1526,12 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
         return;
     }
     _inputPaused = inputPaused;
+
+    if (inputPaused) {
+        for (int button = BUTTON_LEFT; button <= BUTTON_X2; button++) {
+            [self mouseButton:button pressed:NO];
+        }
+    }
 
     // Release what's held right away when pausing, and bring it back when resuming
     dispatch_async(_inputQueue, ^{

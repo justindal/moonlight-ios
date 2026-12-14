@@ -299,6 +299,29 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     }
 }
 
+// Paused while the menu is open or the stream isn't focused. Releases may never reach this view
+// then, so let go of every key and mouse button the PC still has down.
+- (void)setInputPaused:(BOOL)inputPaused {
+    if (_inputPaused == inputPaused) {
+        return;
+    }
+    _inputPaused = inputPaused;
+    if (!inputPaused) {
+        return;
+    }
+
+    [KeyboardSupport releaseAllKeys];
+#if !TARGET_OS_TV
+    for (int i = BUTTON_LEFT; i <= BUTTON_X2; i++) {
+        UIEventButtonMask buttonFlag = UIEventButtonMaskForButtonNumber(i == BUTTON_RIGHT ? 2 : i == BUTTON_MIDDLE ? 3 : i);
+        if (lastMouseButtonMask & buttonFlag) {
+            LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, i);
+        }
+    }
+    lastMouseButtonMask = 0;
+#endif
+}
+
 - (OnScreenControlsLevel) getCurrentOscState {
     if (onScreenControls == nil) {
         return OnScreenControlsLevelOff;
