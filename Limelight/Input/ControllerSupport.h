@@ -42,11 +42,11 @@
 
 -(void) updateLeftTrigger:(Controller*)controller left:(unsigned char)left;
 -(void) updateRightTrigger:(Controller*)controller right:(unsigned char)right;
--(void) updateTriggers:(Controller*)controller left:(unsigned char)left right:(unsigned char)right;
 
 -(void) setButtonFlag:(Controller*)controller flags:(int)flags;
 -(void) clearButtonFlag:(Controller*)controller flags:(int)flags;
 
+// Sends the on-screen controls' state. Call it after changing it with the methods above.
 -(void) updateFinished:(Controller*)controller;
 
 -(void) rumble:(unsigned short)controllerNumber lowFreqMotor:(unsigned short)lowFreqMotor highFreqMotor:(unsigned short)highFreqMotor;
