@@ -16,13 +16,11 @@
 
 @implementation WakeOnLanManager
 
-static const int numStaticPorts = 2;
-static const int staticPorts[numStaticPorts] = {
+static const int staticPorts[] = {
     9, // Standard WOL port (privileged port)
     47009, // Port opened by Moonlight Internet Hosting Tool for WoL (non-privileged port)
 };
-static const int numDynamicPorts = 5;
-static const int dynamicPorts[numDynamicPorts] = {
+static const int dynamicPorts[] = {
     47998, 47999, 48000, 48002, 48010, // Ports opened by GFE/Sunshine
 };
 
@@ -93,7 +91,7 @@ static const int dynamicPorts[numDynamicPorts] = {
             memset(&addr, 0, sizeof(addr));
             memcpy(&addr, curr->ai_addr, curr->ai_addrlen);
             
-            for (int j = 0; j < numStaticPorts; j++) {
+            for (int j = 0; j < (int)(sizeof(staticPorts) / sizeof(staticPorts[0])); j++) {
                 [WakeOnLanManager populateAddress:&addr withPort:staticPorts[j]];
                 long err = sendto(wolSocket,
                                  [wolPayload bytes],
@@ -104,7 +102,7 @@ static const int dynamicPorts[numDynamicPorts] = {
                 Log(LOG_I, @"Sending WOL packet to port %u returned: %ld", staticPorts[j], err);
             }
             
-            for (int j = 0; j < numDynamicPorts; j++) {
+            for (int j = 0; j < (int)(sizeof(dynamicPorts) / sizeof(dynamicPorts[0])); j++) {
                 // Offset the WoL dynamic ports by the base port
                 unsigned short port = ((int)dynamicPorts[j] - 47989) + basePort;
                 

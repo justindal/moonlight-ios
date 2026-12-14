@@ -396,6 +396,8 @@ static OSType outputPixelFormat(CMVideoFormatDescriptionRef format)
     if (@available(iOS 26.0, tvOS 26.0, *)) {
         [(VTFrameProcessor*)processor endSession];
     }
+#else
+    (void)processor;
 #endif
     if (pool != NULL) {
         CVPixelBufferPoolRelease(pool);
