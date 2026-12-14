@@ -133,11 +133,9 @@
     // Since iOS 26, controllers also arrive as UIKit presses, so pushing the left stick
     // up became an Up Arrow key press on top of the stick itself. Keep controller
     // input to the Game Controller framework while streaming.
-    if (@available(iOS 18.0, *)) {
-        GCEventInteraction* controllerOnly = [[GCEventInteraction alloc] init];
-        controllerOnly.handledEventTypes = GCUIEventTypeGamepad;
-        [self.view addInteraction:controllerOnly];
-    }
+    GCEventInteraction* controllerOnly = [[GCEventInteraction alloc] init];
+    controllerOnly.handledEventTypes = GCUIEventTypeGamepad;
+    [self.view addInteraction:controllerOnly];
 #endif
 
     [self.navigationController setNavigationBarHidden:YES animated:YES];
@@ -157,10 +155,11 @@
     _spinner = [[UIActivityIndicatorView alloc] init];
     [_spinner setUserInteractionEnabled:NO];
 #if TARGET_OS_TV
-    [_spinner setActivityIndicatorViewStyle:UIActivityIndicatorViewStyleWhiteLarge];
+    [_spinner setActivityIndicatorViewStyle:UIActivityIndicatorViewStyleLarge];
 #else
-    [_spinner setActivityIndicatorViewStyle:UIActivityIndicatorViewStyleWhite];
+    [_spinner setActivityIndicatorViewStyle:UIActivityIndicatorViewStyleMedium];
 #endif
+    _spinner.color = [UIColor whiteColor];
     [_spinner sizeToFit];
     [_spinner startAnimating];
     _spinner.center = CGPointMake(self.view.frame.size.width / 2, self.view.frame.size.height / 2 - _stageLabel.frame.size.height - _spinner.frame.size.height);
@@ -318,18 +317,16 @@
 // reaches this view, so the interaction on self.view alone isn't enough. Without one on the window,
 // the controller drives UIKit focus and ControllerSupport's handlers get nothing. SDL does the same.
 - (void)claimControllerForWindow {
-    if (@available(iOS 18.0, *)) {
-        UIWindow* window = self.view.window;
-        if (window == nil || _windowControllerInteraction.view == window) {
-            return;
-        }
-        [self releaseControllerFromWindow];
-        GCEventInteraction* interaction = [[GCEventInteraction alloc] init];
-        interaction.handledEventTypes = GCUIEventTypeGamepad;
-        [window addInteraction:interaction];
-        _windowControllerInteraction = interaction;
-        Log(LOG_I, @"Gamepad input goes to the stream");
+    UIWindow* window = self.view.window;
+    if (window == nil || _windowControllerInteraction.view == window) {
+        return;
     }
+    [self releaseControllerFromWindow];
+    GCEventInteraction* interaction = [[GCEventInteraction alloc] init];
+    interaction.handledEventTypes = GCUIEventTypeGamepad;
+    [window addInteraction:interaction];
+    _windowControllerInteraction = interaction;
+    Log(LOG_I, @"Gamepad input goes to the stream");
 }
 
 - (void)releaseControllerFromWindow {
@@ -531,11 +528,10 @@
 }
 
 // This fires when the home button is pressed
-- (void)applicationDidEnterBackground:(UIApplication *)application {
+- (void)applicationDidEnterBackground:(NSNotification *)notification {
 #if TARGET_OS_MACCATALYST
     // Hiding or minimizing the window on the Mac doesn't end the stream
-    return;
-#endif
+#else
 #if !TARGET_OS_TV
     if (_pipActive) {
         Log(LOG_I, @"Continuing the stream in Picture in Picture");
@@ -564,6 +560,7 @@
     }
     
     [self returnToMainFrame];
+#endif
 }
 
 - (void)edgeSwiped {
@@ -894,29 +891,27 @@
 
 - (void) updatePreferredDisplayMode:(BOOL)streamActive {
 #if TARGET_OS_TV
-    if (@available(tvOS 11.2, *)) {
-        UIWindow* window = self.view.window ?: [SceneDelegate activeWindow];
-        AVDisplayManager* displayManager = [window avDisplayManager];
+    UIWindow* window = self.view.window ?: [SceneDelegate activeWindow];
+    AVDisplayManager* displayManager = [window avDisplayManager];
+    
+    // This logic comes from Kodi and MrMC
+    if (streamActive) {
+        int dynamicRange;
         
-        // This logic comes from Kodi and MrMC
-        if (streamActive) {
-            int dynamicRange;
-            
-            if (LiGetCurrentHostDisplayHdrMode()) {
-                dynamicRange = 2; // HDR10
-            }
-            else {
-                dynamicRange = 0; // SDR
-            }
-            
-            AVDisplayCriteria* displayCriteria = [[AVDisplayCriteria alloc] initWithRefreshRate:[_settings.framerate floatValue]
-                                                                              videoDynamicRange:dynamicRange];
-            displayManager.preferredDisplayCriteria = displayCriteria;
+        if (LiGetCurrentHostDisplayHdrMode()) {
+            dynamicRange = 2; // HDR10
         }
         else {
-            // Switch back to the default display mode
-            displayManager.preferredDisplayCriteria = nil;
+            dynamicRange = 0; // SDR
         }
+        
+        AVDisplayCriteria* displayCriteria = [[AVDisplayCriteria alloc] initWithRefreshRate:[_settings.framerate floatValue]
+                                                                          videoDynamicRange:dynamicRange];
+        displayManager.preferredDisplayCriteria = displayCriteria;
+    }
+    else {
+        // Switch back to the default display mode
+        displayManager.preferredDisplayCriteria = nil;
     }
 #endif
 }
@@ -1324,25 +1319,15 @@
     }
 }
 
-- (void)didReceiveMemoryWarning
-{
-    [super didReceiveMemoryWarning];
-    // Dispose of any resources that can be recreated.
-}
-
 - (void)gamepadPresenceChanged {
 #if !TARGET_OS_TV
-    if (@available(iOS 11.0, *)) {
-        [self setNeedsUpdateOfHomeIndicatorAutoHidden];
-    }
+    [self setNeedsUpdateOfHomeIndicatorAutoHidden];
 #endif
 }
 
 - (void)mousePresenceChanged {
 #if !TARGET_OS_TV
-    if (@available(iOS 14.0, *)) {
-        [self setNeedsUpdateOfPrefersPointerLocked];
-    }
+    [self setNeedsUpdateOfPrefersPointerLocked];
 #endif
 }
 
@@ -1446,9 +1431,7 @@
     // we willingly give up home bar hiding preference.
     _userIsInteracting = YES;
 #if !TARGET_OS_TV
-    if (@available(iOS 11.0, *)) {
-        [self setNeedsUpdateOfHomeIndicatorAutoHidden];
-    }
+    [self setNeedsUpdateOfHomeIndicatorAutoHidden];
 #endif
 }
 
@@ -1456,9 +1439,7 @@
     // Enable home bar hiding again if conditions allow
     _userIsInteracting = NO;
 #if !TARGET_OS_TV
-    if (@available(iOS 11.0, *)) {
-        [self setNeedsUpdateOfHomeIndicatorAutoHidden];
-    }
+    [self setNeedsUpdateOfHomeIndicatorAutoHidden];
 #endif
 }
 
@@ -1483,10 +1464,6 @@
     }
     
     return NO;
-}
-
-- (BOOL)shouldAutorotate {
-    return YES;
 }
 
 // The app's screens rotate to portrait, but streams stay landscape like the PC's display

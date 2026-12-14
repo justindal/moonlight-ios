@@ -394,14 +394,19 @@
             return;
         }
         
-        SecCertificateRef actualCert = SecTrustGetCertificateAtIndex(challenge.protectionSpace.serverTrust, 0);
+        CFArrayRef chain = SecTrustCopyCertificateChain(challenge.protectionSpace.serverTrust);
+        SecCertificateRef actualCert = (chain != NULL && CFArrayGetCount(chain) > 0) ? (SecCertificateRef)CFArrayGetValueAtIndex(chain, 0) : NULL;
         if (actualCert == nil) {
             Log(LOG_E, @"Server certificate parsing error");
+            if (chain != NULL) {
+                CFRelease(chain);
+            }
             completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, NULL);
             return;
         }
         
         CFDataRef actualCertData = SecCertificateCopyData(actualCert);
+        CFRelease(chain);
         if (actualCertData == nil) {
             Log(LOG_E, @"Server certificate data parsing error");
             completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, NULL);

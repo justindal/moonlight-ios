@@ -924,16 +924,13 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
 
 #pragma mark - Controller setup
 
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-
 -(void) unregisterControllerCallbacks:(GCController*) controller
 {
     if (controller == nil) {
         return;
     }
 
-    controller.controllerPausedHandler = nil;
+    controller.extendedGamepad.buttonMenu.pressedChangedHandler = nil;
     controller.extendedGamepad.valueChangedHandler = nil;
 
     // Give the gamepad back to the app: its system gestures and the main thread
@@ -956,19 +953,22 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
     // Older MFi controllers without Select send an instant down and up for Start, which is too short
     // to register on the PC, so hold it for a moment instead
     if (controller.extendedGamepad.buttonOptions == nil) {
-        controller.controllerPausedHandler = ^(GCController *gamepad) {
-            dispatch_async(self->_inputQueue, ^{
-                Controller* limeController = [self controllerForGamepad:gamepad];
-                if (limeController == nil) {
-                    return;
-                }
-                limeController.pulsedButtons |= PLAY_FLAG;
-                [self gamepadChanged:limeController];
+        // Runs on the handler queue, which is the input queue
+        __weak GCController* weakController = controller;
+        controller.extendedGamepad.buttonMenu.pressedChangedHandler = ^(GCControllerButtonInput *button, float value, BOOL pressed) {
+            if (!pressed) {
+                return;
+            }
+            Controller* limeController = [self controllerForGamepad:weakController];
+            if (limeController == nil) {
+                return;
+            }
+            limeController.pulsedButtons |= PLAY_FLAG;
+            [self gamepadChanged:limeController];
 
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), self->_inputQueue, ^{
-                    limeController.pulsedButtons &= ~PLAY_FLAG;
-                    [self gamepadChanged:limeController];
-                });
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), self->_inputQueue, ^{
+                limeController.pulsedButtons &= ~PLAY_FLAG;
+                [self gamepadChanged:limeController];
             });
         };
     }
@@ -985,8 +985,6 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
         }
     };
 }
-
-#pragma clang diagnostic pop
 
 -(void) initializeControllerHaptics:(Controller*) controller
 {
