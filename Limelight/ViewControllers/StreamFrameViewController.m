@@ -1449,6 +1449,11 @@
     return UIRectEdgeAll;
 }
 
+// The app's screens show the status bar, but the stream covers the whole display
+- (BOOL)prefersStatusBarHidden {
+    return YES;
+}
+
 - (BOOL)prefersHomeIndicatorAutoHidden {
     if ([_controllerSupport getConnectedGamepadCount] > 0 &&
         [_streamView getCurrentOscState] == OnScreenControlsLevelOff &&
