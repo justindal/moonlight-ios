@@ -23,6 +23,14 @@ struct PCDetailView: View {
     }
     #endif
 
+    #if os(tvOS)
+    private static let maxWidth: CGFloat = 1400
+    private static let iconSize: CGFloat = 96
+    #else
+    private static let maxWidth: CGFloat = 960
+    private static let iconSize: CGFloat = 64
+    #endif
+
     var body: some View {
         if let host = hosts.host(hostID) {
             content(host)
@@ -32,105 +40,28 @@ struct PCDetailView: View {
     }
 
     private func content(_ host: HostItem) -> some View {
-        Form {
-            Section {
-                header(host)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-            }
-
-            let games = hosts.games(on: hostID).filter { !$0.isHidden }
-            if host.isPaired && !games.isEmpty {
-                Section("Games") {
-                    LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(games) { game in
-                            Button {
-                                hosts.open(game)
-                            } label: {
-                                GameTile(game: game, showsHost: false)
-                            }
-                            .tileButtonStyle()
-                            .contextMenu { GameMenu(game: game) }
-                            .controllerFocusable(id: game.id) {
-                                hosts.open(game)
-                            } secondaryAction: {
-                                hosts.optionsGame = game
-                            }
-                        }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 32) {
+                    header(host)
+                    gamesSection(host)
+                    streamingSection
+                    detailsSection(host)
+                    Button("Remove PC", role: .destructive) {
+                        confirmsRemove = true
                     }
-                    .padding(.vertical, 8)
-                    .listRowBackground(Color.clear)
+                    .secondaryButtonStyle()
+                    .padding(.horizontal)
                 }
+                .padding(.vertical, 16)
+                .frame(maxWidth: Self.maxWidth, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
-
-            profileSection
-            lastStreamSection
-
-            Section("Connection") {
-                if let address = host.activeAddress {
-                    LabeledContent("Address", value: address)
-                }
-                if let local = host.localAddress, local != host.activeAddress {
-                    LabeledContent("Local", value: local)
-                }
-                if let external = host.externalAddress, external != host.activeAddress {
-                    LabeledContent("Remote", value: external)
-                }
-                if let ipv6 = host.ipv6Address, ipv6 != host.activeAddress {
-                    LabeledContent("IPv6", value: ipv6)
-                }
-                if host.httpsPort != 0 {
-                    LabeledContent("HTTPS Port", value: String(host.httpsPort))
-                }
-                if host.canWake, let mac = host.mac {
-                    LabeledContent("MAC Address", value: mac)
-                }
-            }
-
-            Section {
-                if host.isPaired && host.status == .online {
-                    Button {
-                        testsConnection = true
-                    } label: {
-                        SettingsLabel("Test Connection Speed", systemImage: "speedometer")
-                    }
-                }
-                Button {
-                    Task {
-                        isTesting = true
-                        testResult = await hosts.testNetwork()
-                        isTesting = false
-                    }
-                } label: {
-                    HStack {
-                        SettingsLabel("Test Network", systemImage: "network")
-                        if isTesting {
-                            Spacer()
-                            ProgressView()
-                        }
-                    }
-                }
-                .disabled(isTesting)
-            } footer: {
-                Text("Checks whether this network lets streams through, and how fast this PC can stream to you.")
-            }
-
-            if host.status == .online {
-                Section("About This PC") {
-                    LabeledContent("Software", value: host.isNvidia ? "GeForce Experience" : "Sunshine")
-                    LabeledContent("Codecs", value: codecs(host.codecSupport))
-                    LabeledContent("HDR", value: host.codecSupport & Codec.tenBit != 0 ? String(localized: "Supported") : String(localized: "Not Supported"))
-                }
-            }
-
-            Section {
-                Button("Remove PC", role: .destructive) {
-                    confirmsRemove = true
-                }
-            }
+            .scrollsToControllerFocus(proxy)
         }
+        .background(alignment: .top) { backdrop }
+        .tint(.moonlightAccent)
         #if os(iOS)
-        .formTint()
         .navigationTitle(host.name)
         #endif
         .inlineNavigationTitle()
@@ -154,61 +85,171 @@ struct PCDetailView: View {
         .onAppear { settings.refresh() }
     }
 
+    /// The running game's art, or the last one played here, washed behind the top of the page.
+    @ViewBuilder
+    private var backdrop: some View {
+        if let game = hosts.runningGame(on: hostID) ?? hosts.recentGames.first(where: { $0.hostID == hostID }) {
+            BoxArtView(game: game, cornerRadius: 0)
+                .frame(height: 320)
+                .blur(radius: 60)
+                .opacity(0.4)
+                .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    // MARK: Games
+
+    @ViewBuilder
+    private func gamesSection(_ host: HostItem) -> some View {
+        let games = hosts.games(on: hostID).filter { !$0.isHidden }
+        if host.isPaired && !games.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionTitle("Games", detail: Text(games.count, format: .number))
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                    ForEach(games) { game in
+                        Button {
+                            hosts.open(game)
+                        } label: {
+                            GameTile(game: game, showsHost: false)
+                        }
+                        .tileButtonStyle()
+                        .contextMenu { GameMenu(game: game) }
+                        .controllerFocusable(id: game.id) {
+                            hosts.open(game)
+                        } secondaryAction: {
+                            hosts.optionsGame = game
+                        }
+                    }
+                }
+                .padding(.horizontal)
+            }
+        }
+    }
+
+    // MARK: Details
+
+    private func detailsSection(_ host: HostItem) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle("Connection")
+            Panel {
+                VStack(spacing: 0) {
+                    if let address = host.activeAddress {
+                        DetailRow("Address", value: address)
+                    }
+                    if let local = host.localAddress, local != host.activeAddress {
+                        DetailRow("Local", value: local)
+                    }
+                    if let external = host.externalAddress, external != host.activeAddress {
+                        DetailRow("Remote", value: external)
+                    }
+                    if let ipv6 = host.ipv6Address, ipv6 != host.activeAddress {
+                        DetailRow("IPv6", value: ipv6)
+                    }
+                    if host.httpsPort != 0 {
+                        DetailRow("HTTPS Port", value: String(host.httpsPort))
+                    }
+                    if host.canWake, let mac = host.mac {
+                        DetailRow("MAC Address", value: mac)
+                    }
+                    if host.status == .online {
+                        DetailRow("Software", value: host.isNvidia ? "GeForce Experience" : "Sunshine")
+                        DetailRow("Codecs", value: codecs(host.codecSupport))
+                        DetailRow("HDR", value: host.codecSupport & Codec.tenBit != 0 ? String(localized: "Supported") : String(localized: "Not Supported"))
+                    }
+                }
+            }
+            HStack(spacing: 12) {
+                if host.isPaired && host.status == .online {
+                    Button {
+                        testsConnection = true
+                    } label: {
+                        Label("Test Speed", systemImage: "speedometer")
+                    }
+                }
+                Button {
+                    Task {
+                        isTesting = true
+                        testResult = await hosts.testNetwork()
+                        isTesting = false
+                    }
+                } label: {
+                    if isTesting {
+                        ProgressView()
+                    } else {
+                        Label("Test Network", systemImage: "network")
+                    }
+                }
+                .disabled(isTesting)
+            }
+            .buttonStyle(.bordered)
+            .padding(.horizontal)
+        }
+    }
+
     // MARK: Header
 
+    /// Who the PC is, how it's doing, and the one thing it most likely needs next.
     private func header(_ host: HostItem) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: "desktopcomputer")
-                .font(.system(size: 44, weight: .light))
-                .foregroundStyle(host.status == .online ? Color.moonlightAccent : .secondary)
-                .frame(width: 88, height: 88)
-                .background(.background.secondary, in: .rect(cornerRadius: 22, style: .continuous))
-                .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
+                Image(systemName: hosts.runningGame(on: hostID) != nil ? "play.display" : "desktopcomputer")
+                    .font(.system(size: Self.iconSize * 0.45, weight: .regular))
+                    .foregroundStyle(host.status == .online && host.isPaired ? Color.moonlightAccent : .secondary)
+                    .frame(width: Self.iconSize, height: Self.iconSize)
+                    .background(.ultraThinMaterial, in: .rect(cornerRadius: Self.iconSize * 0.27, style: .continuous))
+                    .accessibilityHidden(true)
 
-            VStack(spacing: 4) {
-                Text(host.name)
-                    .font(.title2.weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
-                HostStatusLabel(host: host)
-                if let game = hosts.runningGame(on: hostID) {
-                    Text("Playing \(game.name)")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(host.name)
+                        .font(.largeTitle.weight(.bold))
+                        .lineLimit(2)
+                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 6) {
+                        HostStatusLabel(host: host)
+                        if let game = hosts.runningGame(on: hostID) {
+                            Text("· \(game.name)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
                 }
             }
 
+            lastStream
             primaryActions(host)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
+        .padding(.horizontal)
     }
 
     /// How the last stream from this PC went, with advice when it had trouble.
     @ViewBuilder
-    private var lastStreamSection: some View {
+    private var lastStream: some View {
         let _ = hosts.lastStreamEnded
         if let report = StreamReport.load(hostID: hostID) {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label {
-                        Text(report.hadTrouble ? problemSummary(report) : String(localized: "Played smoothly"))
-                    } icon: {
-                        Image(systemName: report.hadTrouble ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                            .foregroundStyle(report.hadTrouble ? .orange : .green)
+            VStack(alignment: .leading, spacing: 4) {
+                Label {
+                    let when = report.date.formatted(.relative(presentation: .named))
+                    if report.hadTrouble {
+                        Text("\(report.gameName) · \(problemSummary(report)) · \(when)")
+                    } else {
+                        Text("\(report.gameName) played smoothly for \(duration(report.duration)) · \(when)")
                     }
-                    Text("\(report.gameName) · \(duration(report.duration)) · \(report.date.formatted(.relative(presentation: .named)))")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    if report.hadTrouble, let cause = report.cause.flatMap(StreamProblemCause.init) {
-                        Text(cause.advice)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
+                } icon: {
+                    Image(systemName: report.hadTrouble ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                        .foregroundStyle(report.hadTrouble ? .orange : .green)
                 }
-                .accessibilityElement(children: .combine)
-            } header: {
-                Text("Last Stream")
+                if report.hadTrouble, let cause = report.cause.flatMap(StreamProblemCause.init) {
+                    Text(cause.advice)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -281,49 +322,74 @@ struct PCDetailView: View {
         .controlSize(.large)
     }
 
-    // MARK: Profile
+    // MARK: Streaming
 
+    /// The profile this PC streams with, what it sends, and ways to change it.
     @ViewBuilder
-    private var profileSection: some View {
-        if let host = settings.host(withUUID: hostID) {
-            // Reading through the store keeps the picker in step with changes
-            let _ = settings.effectiveProfile(for: host)
-            let profile = settings.effectiveProfile(for: host)
-            Section {
-                Picker(selection: profileBinding(host)) {
-                    Text("Default (\(settings.defaultProfile?.name ?? ""))").tag(NSManagedObjectID?.none)
-                    ForEach(settings.profiles, id: \.objectID) { profile in
-                        Text(profile.name ?? "").tag(Optional(profile.objectID))
+    private var streamingSection: some View {
+        if let host = settings.host(withUUID: hostID), let profile = settings.effectiveProfile(for: host) {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionTitle("Streaming")
+                Panel {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Profile")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Picker(selection: profileBinding(host)) {
+                                    Text("Default (\(settings.defaultProfile?.name ?? ""))").tag(NSManagedObjectID?.none)
+                                    ForEach(settings.profiles, id: \.objectID) { profile in
+                                        Text(profile.name ?? "").tag(Optional(profile.objectID))
+                                    }
+                                } label: {
+                                    Text("Stream Profile")
+                                }
+                                .pickerStyle(.menu)
+                                .labelsHidden()
+                                .fixedSize()
+                                .disabled(settings.focusProfile != nil)
+
+                                ProfileSummary(profile: profile)
+                            }
+                            Spacer(minLength: 0)
+                            Button("Edit") {
+                                editingProfile = profile
+                            }
+                            .buttonStyle(.bordered)
+                        }
+
+                        if let note = profileNote(host, profile: profile) {
+                            Text(note)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        if host.streamProfile == nil && settings.focusProfile == nil {
+                            Button {
+                                editingProfile = settings.addOwnProfile(for: host, named: host.name ?? String(localized: "PC"))
+                            } label: {
+                                Label("Customize for This PC", systemImage: "plus.square.on.square")
+                                    .font(.subheadline)
+                            }
+                            .secondaryButtonStyle()
+                        }
                     }
-                } label: {
-                    SettingsLabel("Stream Profile", systemImage: "bolt.fill")
-                }
-                if let profile {
-                    Button {
-                        editingProfile = profile
-                    } label: {
-                        SettingsLabel("Edit Stream Options", systemImage: "slider.horizontal.3")
-                    }
-                }
-                if host.streamProfile == nil && settings.focusProfile == nil {
-                    Button {
-                        editingProfile = settings.addOwnProfile(for: host, named: host.name ?? String(localized: "PC"))
-                    } label: {
-                        SettingsLabel("Customize for This PC", systemImage: "plus.square.on.square")
-                    }
-                }
-            } header: {
-                Text("Streaming")
-            } footer: {
-                if let focus = settings.focusProfile {
-                    Text("Your Focus is streaming every PC with \(focus.name ?? ""), so edits change that profile.")
-                } else if let profile, settings.hosts(using: profile).count > 1 {
-                    Text("\(profile.name ?? "") is shared with other PCs, so edits change them too.")
-                } else {
-                    Text("Resolution, frame rate, bitrate, codec and audio for streams from this PC.")
                 }
             }
         }
+    }
+
+    /// Says when edits reach further than this PC.
+    private func profileNote(_ host: Host, profile: StreamProfile) -> String? {
+        if let focus = settings.focusProfile {
+            return String(localized: "Your Focus is streaming every PC with \(focus.name ?? "").")
+        }
+        let others = settings.hosts(using: profile).count - 1
+        if others > 0 {
+            return String(localized: "Shared with \(others) other PCs. Edits change them too.")
+        }
+        return nil
     }
 
     private func profileBinding(_ host: Host) -> Binding<NSManagedObjectID?> {
@@ -351,5 +417,83 @@ struct PCDetailView: View {
         if support & (Codec.hevc | Codec.hevcMain10) != 0 { names.append("HEVC") }
         if support & (Codec.av1 | Codec.av1Main10) != 0 { names.append("AV1") }
         return names.isEmpty ? "H.264" : names.formatted(.list(type: .and, width: .narrow))
+    }
+}
+
+// MARK: - Parts
+
+/// A section's name, with an optional count beside it.
+private struct SectionTitle: View {
+    let title: LocalizedStringKey
+    var detail: Text?
+
+    init(_ title: LocalizedStringKey, detail: Text? = nil) {
+        self.title = title
+        self.detail = detail
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+            detail?
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal)
+    }
+}
+
+/// A rounded surface, matching the PC cards on Home.
+private struct Panel<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.background.secondary, in: .rect(cornerRadius: 20, style: .continuous))
+            .padding(.horizontal)
+    }
+}
+
+/// One fact about the PC, its value selectable so an address can be copied.
+private struct DetailRow: View {
+    let label: LocalizedStringKey
+    let value: String
+
+    init(_ label: LocalizedStringKey, value: String) {
+        self.label = label
+        self.value = value
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+            Spacer(minLength: 16)
+            Text(value)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
+                #if !os(tvOS)
+                .textSelection(.enabled)
+                #endif
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What a profile sends, in one line: resolution, frame rate and bitrate.
+private struct ProfileSummary: View {
+    @ObservedObject var profile: StreamProfile
+
+    var body: some View {
+        let resolution = ResolutionPreset.shortTitle(width: Int(profile.width), height: Int(profile.height), on: .current)
+        let mbps = (Double(profile.bitrate) / 1000).formatted(.number.precision(.fractionLength(0...1)))
+        Text("\(resolution) · \(profile.framerate) fps · \(mbps) Mbps")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
     }
 }
