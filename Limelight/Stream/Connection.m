@@ -48,7 +48,7 @@ static SDL_AudioStream* audioStream;
 static OPUS_MULTISTREAM_CONFIGURATION audioConfig;
 static void* audioBuffer;
 static int audioFrameSize;
-// Used instead of SDL for surround on headphones with Spatial Audio
+// The main output, so the system can spatialize the stream. SDL is the fallback.
 static SpatialAudioRenderer* spatialRenderer;
 
 // A small cushion of audio kept queued ahead of the speaker. It grows when packets arrive late
@@ -311,23 +311,22 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
     memset(&cushion, 0, sizeof(cushion));
     memset(&audioStats, 0, sizeof(audioStats));
 
-    // Let the system spatialize 5.1 and 7.1 on headphones. Nothing opens an SDL device on this
-    // path, so the session has to be set up and turned on here, or the renderer plays into silence.
+    // Play through the system's sample buffer renderer, which lets it spatialize any layout on
+    // headphones, stereo included, and offer Spatial Audio and head tracking for the app.
     // Surround is the main audio, like a film, so it doesn't mix with other apps: Control Center
-    // then shows it as multichannel and Spatial Audio renders it. Stereo still mixes.
+    // then shows it as multichannel. Stereo still mixes.
     AVAudioSession* session = [AVAudioSession sharedInstance];
     [session setCategory:AVAudioSessionCategoryPlayback
              withOptions:opusConfig->channelCount > 2 ? 0 : AVAudioSessionCategoryOptionMixWithOthers
                    error:nil];
     [session setSupportsMultichannelContent:YES error:nil];
-    if (opusConfig->channelCount > 2 && [SpatialAudioRenderer isSpatialAudioActive]) {
-        NSError* activateError = nil;
-        if ([session setActive:YES error:&activateError]) {
-            spatialRenderer = [[SpatialAudioRenderer alloc] initWithSampleRate:opusConfig->sampleRate channels:opusConfig->channelCount];
-        }
-        Log(LOG_I, @"Spatial Audio renderer %@%@", spatialRenderer != nil ? @"started" : @"unavailable",
-            activateError != nil ? activateError.localizedDescription : @"");
+    NSError* activateError = nil;
+    if ([session setActive:YES error:&activateError]) {
+        spatialRenderer = [[SpatialAudioRenderer alloc] initWithSampleRate:opusConfig->sampleRate channels:opusConfig->channelCount];
     }
+    Log(LOG_I, @"Audio renderer %@ (Spatial Audio %@)%@", spatialRenderer != nil ? @"started" : @"unavailable, using SDL",
+        [SpatialAudioRenderer isSpatialAudioActive] ? @"on" : @"off",
+        activateError != nil ? activateError.localizedDescription : @"");
 
     if (spatialRenderer == nil && !openSdlAudio()) {
         ArCleanup();
@@ -510,7 +509,7 @@ void ArDecodeAndPlaySample(char* sampleData, int sampleLength)
     }
 
     if (spatialRenderer != nil && [spatialRenderer isFailing]) {
-        Log(LOG_W, @"Spatial Audio renderer stopped playing. Switching to the standard output.");
+        Log(LOG_W, @"Audio renderer stopped playing. Switching to SDL.");
         [spatialRenderer stop];
         spatialRenderer = nil;
         if (!openSdlAudio()) {
