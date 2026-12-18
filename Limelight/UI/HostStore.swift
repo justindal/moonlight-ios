@@ -412,7 +412,7 @@ final class HostStore: NSObject {
     }
 
     /// Plays the game in a moonlight://play link from the widget or the Top Shelf.
-    @objc static func handleOpenURL(_ url: URL) -> Bool {
+    @discardableResult @objc static func handleOpenURL(_ url: URL) -> Bool {
         guard let gameID = WidgetSnapshot.gameID(from: url) else { return false }
         if let current {
             current.playWhenReady(gameID: gameID)
@@ -607,7 +607,8 @@ final class HostStore: NSObject {
     /// Adds a PC by address. Returns an error message when it can't be reached.
     func addHost(address: String) async -> String? {
         let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        let discovery = discovery!
+        // DiscoveryManager guards its own state, so it can be used off the main actor
+        nonisolated(unsafe) let discovery = discovery!
         let (host, error): (TemporaryHost?, String?) = await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 discovery.discoverHost(address) { host, error in
@@ -846,7 +847,8 @@ struct AlertMessage: Identifiable {
 
 extension HostStore: DiscoveryCallback {
     nonisolated func updateAllHosts(_ hosts: [Any]!) {
-        let updated = (hosts as? [TemporaryHost]) ?? []
+        // Handed over to the main actor, nothing else touches them after this
+        nonisolated(unsafe) let updated = (hosts as? [TemporaryHost]) ?? []
         DispatchQueue.main.async {
             for host in updated {
                 self.temporaryHosts[host.uuid] = host

@@ -94,12 +94,20 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     AVPictureInPictureController *_pipController;
     BOOL _pipActive;
     BOOL _menuPausedInput;
+    // This window isn't the one taking input, such as when another app or window is in front
+    BOOL _unfocused;
+    BOOL _sceneInactive;
     // Video layers shown on an external display instead of this screen
     NSArray<CALayer*> *_externalVideoLayers;
     UILabel *_externalDisplayLabel;
     UIScreenEdgePanGestureRecognizer *_exitSwipeRecognizer;
     // Hands the controller to the Game Controller framework for the whole window while streaming
     id<UIInteraction> _windowControllerInteraction;
+#endif
+#if TARGET_OS_MACCATALYST
+    // The window went full screen for this stream, so it goes back when the stream ends
+    BOOL _autoFullScreenChecked;
+    BOOL _enteredFullScreen;
 #endif
 }
 
@@ -108,12 +116,51 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     [super viewDidAppear:animated];
 #if !TARGET_OS_TV
     [self claimControllerForWindow];
+    activeStream = self;
+    [UIMenuSystem.mainSystem setNeedsRevalidate];
 #endif
     
 #if !TARGET_OS_TV
     [(MainNavigationController*)self.navigationController topViewControllerPreferencesDidChange];
 #endif
+
+#if TARGET_OS_MACCATALYST
+    if (!_autoFullScreenChecked) {
+        _autoFullScreenChecked = YES;
+        if (![[NSUserDefaults standardUserDefaults] boolForKey:@"disableAutoFullScreen"]) {
+            _enteredFullScreen = [self setWindowFullScreen:YES];
+        }
+    }
+#endif
 }
+
+#if TARGET_OS_MACCATALYST
+// UIKit can tell whether a Mac window is full screen but can't change it, so ask the AppKit window
+- (BOOL)setWindowFullScreen:(BOOL)fullScreen {
+    UIWindow *window = self.view.window;
+    UIWindowScene *scene = window.windowScene;
+    if (scene == nil || scene.isFullScreen == fullScreen || (scene.sizeRestrictions != nil && !scene.sizeRestrictions.allowsFullScreen)) {
+        return NO;
+    }
+
+    id app = [NSClassFromString(@"NSApplication") valueForKey:@"sharedApplication"];
+    id nsWindow = nil;
+    SEL uiWindowsSelector = NSSelectorFromString(@"uiWindows");
+    for (id candidate in [app valueForKey:@"windows"]) {
+        if ([candidate respondsToSelector:uiWindowsSelector] && [[candidate valueForKey:@"uiWindows"] containsObject:window]) {
+            nsWindow = candidate;
+            break;
+        }
+    }
+
+    SEL toggle = NSSelectorFromString(@"toggleFullScreen:");
+    if (![nsWindow respondsToSelector:toggle]) {
+        return NO;
+    }
+    ((void (*)(id, SEL, id))[nsWindow methodForSelector:toggle])(nsWindow, toggle, nil);
+    return YES;
+}
+#endif
 
 #if TARGET_OS_TV
 - (void)controllerPauseButtonPressed:(id)sender { }
@@ -140,11 +187,9 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     // Since iOS 26, controllers also arrive as UIKit presses, so pushing the left stick
     // up became an Up Arrow key press on top of the stick itself. Keep controller
     // input to the Game Controller framework while streaming.
-    if (@available(iOS 18.0, *)) {
-        GCEventInteraction* controllerOnly = [[GCEventInteraction alloc] init];
-        controllerOnly.handledEventTypes = GCUIEventTypeGamepad;
-        [self.view addInteraction:controllerOnly];
-    }
+    GCEventInteraction* controllerOnly = [[GCEventInteraction alloc] init];
+    controllerOnly.handledEventTypes = GCUIEventTypeGamepad;
+    [self.view addInteraction:controllerOnly];
 #endif
 
     [self.navigationController setNavigationBarHidden:YES animated:YES];
@@ -244,6 +289,16 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
                                                  name: UIApplicationDidEnterBackgroundNotification
                                                object: nil];
 
+#if !TARGET_OS_TV
+    for (NSNotificationName name in @[UISceneWillDeactivateNotification, UISceneDidActivateNotification,
+                                      UIWindowDidBecomeKeyNotification, UIWindowDidResignKeyNotification]) {
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(focusChanged:)
+                                                     name:name
+                                                   object:nil];
+    }
+#endif
+
 #if 0
     // FIXME: This doesn't work reliably on iPad for some reason. Showing and hiding the keyboard
     // several times in a row will not correctly restore the state of the UIScrollView.
@@ -331,18 +386,16 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 // reaches this view, so the interaction on self.view alone isn't enough. Without one on the window,
 // the controller drives UIKit focus and ControllerSupport's handlers get nothing. SDL does the same.
 - (void)claimControllerForWindow {
-    if (@available(iOS 18.0, *)) {
-        UIWindow* window = self.view.window;
-        if (window == nil || _windowControllerInteraction.view == window) {
-            return;
-        }
-        [self releaseControllerFromWindow];
-        GCEventInteraction* interaction = [[GCEventInteraction alloc] init];
-        interaction.handledEventTypes = GCUIEventTypeGamepad;
-        [window addInteraction:interaction];
-        _windowControllerInteraction = interaction;
-        Log(LOG_I, @"Gamepad input goes to the stream");
+    UIWindow* window = self.view.window;
+    if (window == nil || _windowControllerInteraction.view == window) {
+        return;
     }
+    [self releaseControllerFromWindow];
+    GCEventInteraction* interaction = [[GCEventInteraction alloc] init];
+    interaction.handledEventTypes = GCUIEventTypeGamepad;
+    [window addInteraction:interaction];
+    _windowControllerInteraction = interaction;
+    Log(LOG_I, @"Gamepad input goes to the stream");
 }
 
 - (void)releaseControllerFromWindow {
@@ -355,6 +408,10 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     [self releaseControllerFromWindow];
+    if (activeStream == self) {
+        activeStream = nil;
+        [UIMenuSystem.mainSystem setNeedsRevalidate];
+    }
 }
 #endif
 
@@ -484,6 +541,14 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     }
     _externalVideoLayers = nil;
 #endif
+
+#if TARGET_OS_MACCATALYST
+    // Leave full screen only if this stream entered it, and the user hasn't left it already
+    if (_enteredFullScreen) {
+        _enteredFullScreen = NO;
+        [self setWindowFullScreen:NO];
+    }
+#endif
     
     // Reset display mode back to default
     [self updatePreferredDisplayMode:NO];
@@ -544,11 +609,10 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 }
 
 // This fires when the home button is pressed
-- (void)applicationDidEnterBackground:(UIApplication *)application {
+- (void)applicationDidEnterBackground:(NSNotification *)notification {
 #if TARGET_OS_MACCATALYST
     // Hiding or minimizing the window on the Mac doesn't end the stream
-    return;
-#endif
+#else
 #if !TARGET_OS_TV
     if (_pipActive) {
         Log(LOG_I, @"Continuing the stream in Picture in Picture");
@@ -577,6 +641,7 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     }
     
     [self returnToMainFrame];
+#endif
 }
 
 #if !TARGET_OS_TV
@@ -1209,7 +1274,7 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 
 - (void)pictureInPictureControllerDidStopPictureInPicture:(AVPictureInPictureController *)controller {
     _pipActive = NO;
-    _controllerSupport.inputPaused = _menuPausedInput;
+    [self applyInputPause];
     if ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground) {
         // Closed from another app, so end the stream like leaving the app would
         Log(LOG_I, @"Picture in Picture closed in the background, ending the stream");
@@ -1343,12 +1408,6 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     }
 }
 
-- (void)didReceiveMemoryWarning
-{
-    [super didReceiveMemoryWarning];
-    // Dispose of any resources that can be recreated.
-}
-
 - (void)gamepadPresenceChanged {
 #if !TARGET_OS_TV
     [self setNeedsUpdateOfHomeIndicatorAutoHidden];
@@ -1368,19 +1427,52 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 - (void)setInputPaused:(BOOL)paused {
 #if !TARGET_OS_TV
     _menuPausedInput = paused;
-#endif
+    [self applyInputPause];
+#else
     _controllerSupport.inputPaused = paused;
     _streamView.inputPaused = paused;
-#if !TARGET_OS_TV
-    // Free the pointer while the menu is open, so it can be clicked
-    [self setNeedsUpdateOfPrefersPointerLocked];
-    [self.navigationController setNeedsUpdateOfPrefersPointerLocked];
 #endif
     if (!paused) {
         // Typing goes to the PC again, even if the menu took keyboard focus
         [_streamView becomeFirstResponder];
     }
 }
+
+#if !TARGET_OS_TV
+// Input reaches the PC only while the menu is closed and this window has focus
+- (void)applyInputPause {
+    BOOL paused = _menuPausedInput || _unfocused;
+    _controllerSupport.inputPaused = paused || _pipActive;
+    _streamView.inputPaused = paused;
+    // Free the pointer while input is held, so the menu or another app can use it
+    [self setNeedsUpdateOfPrefersPointerLocked];
+    [self.navigationController setNeedsUpdateOfPrefersPointerLocked];
+}
+
+// Another app or window took focus, or this one got it back
+- (void)focusChanged:(NSNotification *)notification {
+    UIWindow *window = self.view.window;
+    if (window == nil || (notification.object != window && notification.object != window.windowScene)) {
+        return;
+    }
+    if ([notification.name isEqualToString:UISceneWillDeactivateNotification]) {
+        _sceneInactive = YES;
+    } else if ([notification.name isEqualToString:UISceneDidActivateNotification]) {
+        _sceneInactive = NO;
+    }
+
+    BOOL unfocused = _sceneInactive || !window.isKeyWindow;
+    if (unfocused == _unfocused) {
+        return;
+    }
+    _unfocused = unfocused;
+    Log(LOG_I, unfocused ? @"Stream lost focus, holding input" : @"Stream has focus again");
+    [self applyInputPause];
+    if (!unfocused && !_menuPausedInput) {
+        [_streamView becomeFirstResponder];
+    }
+}
+#endif
 
 - (BOOL)supportsOnScreenControls {
     return [_streamView supportsOnScreenControls];
@@ -1422,19 +1514,129 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 }
 
 #if !TARGET_OS_TV
-// The same shortcut from here, for when the menu or another view has keyboard focus instead of the
-// stream view, as happens on the Mac after clicking the menu
-- (NSArray<UIKeyCommand *> *)keyCommands {
-    UIKeyCommand* menu = [UIKeyCommand keyCommandWithInput:@"m"
-                                             modifierFlags:UIKeyModifierControl | UIKeyModifierAlternate | UIKeyModifierShift
-                                                    action:@selector(streamMenuKeyCommand:)];
-    menu.wantsPriorityOverSystemBehavior = YES;
-    return @[menu];
+#pragma mark - Stream menu in the menu bar
+
+// The stream's commands live in the menu bar on the Mac and iPad, so the system matches their
+// shortcuts before the key reaches the stream view and goes to the PC
+static __weak StreamFrameViewController* activeStream;
+
++ (nullable StreamFrameViewController*)activeStream {
+    return activeStream;
 }
 
-- (void)streamMenuKeyCommand:(UIKeyCommand*)command {
++ (BOOL)isStreamCommand:(SEL)action {
+    return action == @selector(toggleStreamMenuCommand:) ||
+        action == @selector(toggleStatsCommand:) ||
+        action == @selector(pasteClipboardCommand:) ||
+        action == @selector(copyHostClipboardCommand:) ||
+        action == @selector(sendKeysCommand:) ||
+        action == @selector(disconnectCommand:);
+}
+
++ (UIKeyCommand*)streamKeyCommand:(NSString*)title input:(NSString*)input action:(SEL)action {
+    UIKeyCommand* command = [UIKeyCommand commandWithTitle:title
+                                                     image:nil
+                                                    action:action
+                                                     input:input
+                                             modifierFlags:UIKeyModifierControl | UIKeyModifierAlternate | UIKeyModifierShift
+                                              propertyList:nil];
+    command.wantsPriorityOverSystemBehavior = YES;
+    return command;
+}
+
++ (UIMenu*)streamMenu {
+    NSArray<UIMenuElement*>* menuItems = @[
+        [self streamKeyCommand:NSLocalizedString(@"Show Stream Menu", nil) input:@"m" action:@selector(toggleStreamMenuCommand:)],
+        [self streamKeyCommand:NSLocalizedString(@"Show Statistics", nil) input:@"s" action:@selector(toggleStatsCommand:)],
+    ];
+
+    // Windows virtual-key codes, pressed in order and released in reverse
+    NSArray* keys = @[
+        @[NSLocalizedString(@"Esc", nil), @[@0x1B]],
+        @[NSLocalizedString(@"Windows", nil), @[@0x5B]],
+        @[NSLocalizedString(@"Alt-Tab", nil), @[@0xA4, @0x09]],
+        @[NSLocalizedString(@"Ctrl-Alt-Delete", nil), @[@0xA2, @0xA4, @0x2E]],
+        @[NSLocalizedString(@"Alt-F4", nil), @[@0xA4, @0x73]],
+        @[NSLocalizedString(@"Task Manager", nil), @[@0xA2, @0xA0, @0x1B]],
+    ];
+    NSMutableArray<UIMenuElement*>* keyItems = [NSMutableArray array];
+    for (NSArray* key in keys) {
+        [keyItems addObject:[UICommand commandWithTitle:key[0] image:nil action:@selector(sendKeysCommand:) propertyList:key[1]]];
+    }
+    UIMenu* sendKeys = [UIMenu menuWithTitle:NSLocalizedString(@"Send Keys", nil) children:keyItems];
+
+    NSArray<UIMenuElement*>* clipboardItems = @[
+        [self streamKeyCommand:NSLocalizedString(@"Paste to PC", nil) input:@"v" action:@selector(pasteClipboardCommand:)],
+        [UICommand commandWithTitle:NSLocalizedString(@"Copy from PC", nil) image:nil action:@selector(copyHostClipboardCommand:) propertyList:nil],
+        sendKeys,
+    ];
+
+    NSArray<UIMenuElement*>* endItems = @[
+        [self streamKeyCommand:NSLocalizedString(@"Disconnect", nil) input:@"q" action:@selector(disconnectCommand:)],
+    ];
+
+    return [UIMenu menuWithTitle:NSLocalizedString(@"Stream", nil)
+                           image:nil
+                      identifier:@"com.moonlight-stream.stream"
+                         options:0
+                        children:@[
+        [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:menuItems],
+        [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:clipboardItems],
+        [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:endItems],
+    ]];
+}
+
+- (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
+    if (action == @selector(copyHostClipboardCommand:)) {
+        return self.overlay != nil && [self canCopyHostClipboard];
+    }
+    if ([StreamFrameViewController isStreamCommand:action]) {
+        return self.overlay != nil;
+    }
+    return [super canPerformAction:action withSender:sender];
+}
+
+- (void)validateCommand:(UICommand *)command {
+    [super validateCommand:command];
+    if (command.action == @selector(toggleStreamMenuCommand:)) {
+        command.title = _menuPausedInput ? NSLocalizedString(@"Hide Stream Menu", nil) : NSLocalizedString(@"Show Stream Menu", nil);
+    }
+    else if (command.action == @selector(toggleStatsCommand:)) {
+        command.state = self.overlay.wantsStats ? UIMenuElementStateOn : UIMenuElementStateOff;
+    }
+}
+
+// The shortcut's modifiers already went to the PC as they were pressed
+- (void)toggleStreamMenuCommand:(id)sender {
     [_streamView releaseModifiersOnHost];
     [self streamMenuShortcutPressed];
+}
+
+- (void)toggleStatsCommand:(id)sender {
+    [_streamView releaseModifiersOnHost];
+    [self.overlay toggleStats];
+}
+
+- (void)pasteClipboardCommand:(id)sender {
+    [_streamView releaseModifiersOnHost];
+    [self.overlay closeMenu];
+    [self pasteClipboard];
+}
+
+- (void)copyHostClipboardCommand:(id)sender {
+    [self.overlay closeMenu];
+    [self copyHostClipboard];
+}
+
+- (void)sendKeysCommand:(UICommand*)sender {
+    [self.overlay closeMenu];
+    [self sendKeyCombo:sender.propertyList];
+}
+
+- (void)disconnectCommand:(id)sender {
+    [_streamView releaseModifiersOnHost];
+    [self.overlay closeMenu];
+    [self disconnectFromStream];
 }
 #endif
 
@@ -1477,6 +1679,11 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 // Require a confirmation when streaming to activate a system gesture
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
     return UIRectEdgeAll;
+}
+
+// The app's screens show the status bar, but the stream covers the whole display
+- (BOOL)prefersStatusBarHidden {
+    return YES;
 }
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
@@ -1522,7 +1729,7 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     // Pointer lock breaks the UIKit mouse APIs, which is a problem because
     // GCMouse is horribly broken on iOS 14.0 for certain mice. Only lock
     // the cursor if there is a GCMouse present.
-    return !_menuPausedInput && [GCMouse mice].count > 0;
+    return !_menuPausedInput && !_unfocused && [GCMouse mice].count > 0;
 }
 #endif
 

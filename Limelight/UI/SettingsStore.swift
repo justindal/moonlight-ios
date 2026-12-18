@@ -360,6 +360,13 @@ final class SettingsStore {
         update { host.streamProfile = profile }
     }
 
+    /// Gives a PC a profile of its own, a copy of the one it streams with now, named after it.
+    func addOwnProfile(for host: Host, named name: String) -> StreamProfile {
+        let copy = addProfile(copying: host.streamProfile ?? defaultProfile, named: name)
+        update { host.streamProfile = copy }
+        return copy
+    }
+
     func hosts(using profile: StreamProfile) -> [Host] {
         hosts.filter { effectiveProfile(for: $0) == profile }
     }

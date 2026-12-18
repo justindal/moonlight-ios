@@ -79,6 +79,8 @@ typedef NS_ENUM(NSInteger, StreamProblemCause) {
 - (void)hostClipboardCopied:(BOOL)copied;
 - (void)openMenu;
 - (void)closeMenu;
+// Shows the stats HUD, or hides it when it's showing
+- (void)toggleStats;
 
 @end
 

@@ -8,6 +8,7 @@ struct SettingsView: View {
     private let showsDoneButton: Bool
     @AppStorage(StartScreen.storageKey) private var startScreen = StartScreen.defaultValue.rawValue
     @AppStorage(TapAction.storageKey) private var tapAction = TapAction.plays
+    @AppStorage("disableAutoFullScreen") private var disableAutoFullScreen = false
     @Environment(\.scenePhase) private var scenePhase
 
     private let device = DeviceCapabilities.current
@@ -70,6 +71,11 @@ struct SettingsView: View {
                             SettingsLabel("Upscaling", systemImage: "arrow.up.backward.and.arrow.down.forward")
                         }
                     }
+                    #if targetEnvironment(macCatalyst)
+                    Toggle(isOn: Binding(get: { !disableAutoFullScreen }, set: { disableAutoFullScreen = !$0 })) {
+                        SettingsLabel("Auto Full Screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                    }
+                    #endif
                     #if os(iOS)
                     Toggle(isOn: $store.pictureInPicture) {
                         SettingsLabel("Picture in Picture", systemImage: "pip")

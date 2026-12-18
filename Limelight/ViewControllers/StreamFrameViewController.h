@@ -32,6 +32,14 @@ NS_ASSUME_NONNULL_BEGIN
 
 -(void)updatePreferredDisplayMode:(BOOL)streamActive;
 
+#if !TARGET_OS_TV
+// The stream on screen, which handles the menu bar's stream commands
+@property (class, nonatomic, readonly, nullable) StreamFrameViewController* activeStream;
+// The Stream menu for the menu bar on the Mac and iPad
++ (UIMenu*)streamMenu;
++ (BOOL)isStreamCommand:(SEL)action;
+#endif
+
 @end
 
 NS_ASSUME_NONNULL_END

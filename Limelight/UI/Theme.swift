@@ -1,9 +1,6 @@
 import SwiftUI
 
-extension Color {
-    /// Moonlight's warm gold accent, with light, dark and high-contrast variants in the asset catalog.
-    static let moonlightAccent = Color("MoonlightAccent")
-}
+// Color.moonlightAccent comes from the generated asset symbols for MoonlightAccent in Images.xcassets.
 
 /// A settings row label with its symbol on a small neutral tile.
 struct SettingsLabel: View {

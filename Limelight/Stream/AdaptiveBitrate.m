@@ -101,12 +101,17 @@ static const NSTimeInterval kRaiseAfter = 30;
     _changing = YES;
     _lastChange = CACurrentMediaTime();
     Log(LOG_I, @"Changing bitrate from %d to %d kbps", _bitrateKbps, kbps);
+    __weak AdaptiveBitrate* weakSelf = self;
     [_hostFeatures setBitrate:kbps completion:^(int applied) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            self->_changing = NO;
-            if (applied > 0 && applied != self->_bitrateKbps) {
-                self->_bitrateKbps = applied;
-                [self->_delegate adaptiveBitrateChanged:applied];
+            AdaptiveBitrate* strongSelf = weakSelf;
+            if (strongSelf == nil) {
+                return;
+            }
+            strongSelf->_changing = NO;
+            if (applied > 0 && applied != strongSelf->_bitrateKbps) {
+                strongSelf->_bitrateKbps = applied;
+                [strongSelf->_delegate adaptiveBitrateChanged:applied];
             }
         });
     }];

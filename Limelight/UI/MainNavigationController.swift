@@ -1,10 +1,12 @@
 import UIKit
 
 /// The root navigation controller. It lets the top view controller, such as the stream,
-/// decide the home indicator, system edge gestures, pointer lock and orientations.
+/// decide the status bar, home indicator, system edge gestures, pointer lock and orientations.
 @objc(MainNavigationController)
 final class MainNavigationController: UINavigationController {
     override var childForHomeIndicatorAutoHidden: UIViewController? { topViewController }
+
+    override var childForStatusBarHidden: UIViewController? { topViewController }
 
     override var childForScreenEdgesDeferringSystemGestures: UIViewController? { topViewController }
 
@@ -23,6 +25,7 @@ final class MainNavigationController: UINavigationController {
 
     /// Asks UIKit to read the forwarded preferences again after the top view controller changes.
     @objc func topViewControllerPreferencesDidChange() {
+        setNeedsStatusBarAppearanceUpdate()
         setNeedsUpdateOfHomeIndicatorAutoHidden()
         setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
         setNeedsUpdateOfPrefersPointerLocked()

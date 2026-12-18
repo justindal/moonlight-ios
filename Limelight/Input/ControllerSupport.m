@@ -63,6 +63,8 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
     float accumulatedDeltaY;
     float accumulatedScrollX;
     float accumulatedScrollY;
+    // GCMouse buttons the PC has seen pressed, by 1 << BUTTON_*
+    int _mouseButtonsDown;
 
     OnScreenControls *_osc;
     Controller *_oscController;
@@ -925,16 +927,13 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
 
 #pragma mark - Controller setup
 
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-
 -(void) unregisterControllerCallbacks:(GCController*) controller
 {
     if (controller == nil) {
         return;
     }
 
-    controller.controllerPausedHandler = nil;
+    controller.extendedGamepad.buttonMenu.pressedChangedHandler = nil;
     controller.extendedGamepad.valueChangedHandler = nil;
 
     // Give the gamepad back to the app: its system gestures and the main thread
@@ -957,19 +956,22 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
     // Older MFi controllers without Select send an instant down and up for Start, which is too short
     // to register on the PC, so hold it for a moment instead
     if (controller.extendedGamepad.buttonOptions == nil) {
-        controller.controllerPausedHandler = ^(GCController *gamepad) {
-            dispatch_async(self->_inputQueue, ^{
-                Controller* limeController = [self controllerForGamepad:gamepad];
-                if (limeController == nil) {
-                    return;
-                }
-                limeController.pulsedButtons |= PLAY_FLAG;
-                [self gamepadChanged:limeController];
+        // Runs on the handler queue, which is the input queue
+        __weak GCController* weakController = controller;
+        controller.extendedGamepad.buttonMenu.pressedChangedHandler = ^(GCControllerButtonInput *button, float value, BOOL pressed) {
+            if (!pressed) {
+                return;
+            }
+            Controller* limeController = [self controllerForGamepad:weakController];
+            if (limeController == nil) {
+                return;
+            }
+            limeController.pulsedButtons |= PLAY_FLAG;
+            [self gamepadChanged:limeController];
 
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), self->_inputQueue, ^{
-                    limeController.pulsedButtons &= ~PLAY_FLAG;
-                    [self gamepadChanged:limeController];
-                });
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), self->_inputQueue, ^{
+                limeController.pulsedButtons &= ~PLAY_FLAG;
+                [self gamepadChanged:limeController];
             });
         };
     }
@@ -986,8 +988,6 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
         }
     };
 }
-
-#pragma clang diagnostic pop
 
 -(void) initializeControllerHaptics:(Controller*) controller
 {
@@ -1189,8 +1189,31 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
 #endif
 }
 
+// Main thread. While input is paused, presses stay here. Pausing lets go of what's held.
+-(void) mouseButton:(int)button pressed:(BOOL)pressed
+{
+    _receivedMouseButtonEvents = YES;
+    int flag = 1 << button;
+    if (pressed) {
+        if (self.inputPaused) {
+            return;
+        }
+        _mouseButtonsDown |= flag;
+    } else {
+        if (!(_mouseButtonsDown & flag)) {
+            return;
+        }
+        _mouseButtonsDown &= ~flag;
+    }
+    LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, button);
+}
+
 -(void) registerMouseCallbacks:(GCMouse*) mouse {
+    // While the stream menu is open or the window isn't focused, the mouse stays here
     mouse.mouseInput.mouseMovedHandler = ^(GCMouseInput * _Nonnull mouse, float deltaX, float deltaY) {
+        if (self.inputPaused) {
+            return;
+        }
         self->accumulatedDeltaX += deltaX / MOUSE_SPEED_DIVISOR;
         self->accumulatedDeltaY += -deltaY / MOUSE_SPEED_DIVISOR;
 
@@ -1206,29 +1229,24 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
     };
 
     mouse.mouseInput.leftButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        self->_receivedMouseButtonEvents = YES;
-        LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+        [self mouseButton:BUTTON_LEFT pressed:pressed];
     };
     mouse.mouseInput.middleButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        self->_receivedMouseButtonEvents = YES;
-        LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_MIDDLE);
+        [self mouseButton:BUTTON_MIDDLE pressed:pressed];
     };
     mouse.mouseInput.rightButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        self->_receivedMouseButtonEvents = YES;
-        LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+        [self mouseButton:BUTTON_RIGHT pressed:pressed];
     };
 
     if (mouse.mouseInput.auxiliaryButtons != nil) {
         if (mouse.mouseInput.auxiliaryButtons.count >= 1) {
             mouse.mouseInput.auxiliaryButtons[0].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-                self->_receivedMouseButtonEvents = YES;
-                LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X1);
+                [self mouseButton:BUTTON_X1 pressed:pressed];
             };
         }
         if (mouse.mouseInput.auxiliaryButtons.count >= 2) {
             mouse.mouseInput.auxiliaryButtons[1].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-                self->_receivedMouseButtonEvents = YES;
-                LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X2);
+                [self mouseButton:BUTTON_X2 pressed:pressed];
             };
         }
     }
@@ -1239,6 +1257,9 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
     // GCMouse for mice, so we will have to just use it and hope for the best.
 #if TARGET_OS_TV
     mouse.mouseInput.scroll.xAxis.valueChangedHandler = ^(GCControllerAxisInput * _Nonnull axis, float value) {
+        if (self.inputPaused) {
+            return;
+        }
         self->accumulatedScrollX += value;
 
         short truncatedScrollX = (short)self->accumulatedScrollX;
@@ -1251,6 +1272,9 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
         }
     };
     mouse.mouseInput.scroll.yAxis.valueChangedHandler = ^(GCControllerAxisInput * _Nonnull axis, float value) {
+        if (self.inputPaused) {
+            return;
+        }
         self->accumulatedScrollY += value;
 
         short truncatedScrollY = (short)self->accumulatedScrollY;
@@ -1510,6 +1534,12 @@ static controller_state_t mergeStates(controller_state_t a, controller_state_t b
         return;
     }
     _inputPaused = inputPaused;
+
+    if (inputPaused) {
+        for (int button = BUTTON_LEFT; button <= BUTTON_X2; button++) {
+            [self mouseButton:button pressed:NO];
+        }
+    }
 
     // Release what's held right away when pausing, and bring it back when resuming
     dispatch_async(_inputQueue, ^{

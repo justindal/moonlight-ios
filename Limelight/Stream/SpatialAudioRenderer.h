@@ -2,8 +2,8 @@
 //  SpatialAudioRenderer.h
 //  Moonlight
 //
-//  Plays multichannel audio through AVSampleBufferAudioRenderer, so headphones
-//  with Spatial Audio, like AirPods Pro, hear 5.1 and 7.1 as surround.
+//  Plays the stream through AVSampleBufferAudioRenderer, so headphones with Spatial
+//  Audio, like AirPods Pro, spatialize it: stereo, 5.1 and 7.1, with head tracking.
 //
 
 #import <Foundation/Foundation.h>
@@ -26,7 +26,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)enqueueSamples:(const short*)samples frames:(int)frames;
 
-// Queues silence, to rebuild a cushion after running dry.
+// Queues silence, to fill the cushion ahead of the output.
 - (void)enqueueSilenceFrames:(int)frames;
 
 // YES when the renderer failed or its clock stopped, so the caller should switch to another output.

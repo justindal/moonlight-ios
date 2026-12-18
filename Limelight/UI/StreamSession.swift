@@ -272,6 +272,11 @@ final class StreamSession: NSObject, @preconcurrency StreamOverlay {
         withAnimation(.spring(duration: 0.3)) { isMenuOpen = false }
     }
 
+    func toggleStats() {
+        guard phase == .streaming else { return }
+        statsMode = statsMode == .off ? .compact : .off
+    }
+
     func revealHandle() {
         guard phase == .streaming else { return }
         if !isHandleVisible {

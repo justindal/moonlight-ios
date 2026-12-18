@@ -20,6 +20,8 @@
 
 #include "Limelight.h"
 #include "opus_multistream.h"
+#include <pthread.h>
+#include <os/lock.h>
 
 @implementation Connection {
     SERVER_INFORMATION _serverInfo;
@@ -47,8 +49,20 @@ static NSLock* videoStatsLock;
 static SDL_AudioStream* audioStream;
 static OPUS_MULTISTREAM_CONFIGURATION audioConfig;
 static void* audioBuffer;
+// The newest decoded frame, not yet given to the output (see holdFrame)
+static short* heldFrame;
+static int heldFrames;
+static short* concealBuffer;
+static BOOL audioThreadRaised;
+// Keeps the output fed between packets (see feedAudio). The lock covers all the audio state
+// below, which the feeder and the stream's audio thread both use.
+static os_unfair_lock audioLock = OS_UNFAIR_LOCK_INIT;
+static dispatch_queue_t audioFeederQueue;
+static dispatch_source_t audioFeeder;
+static BOOL concealing;
+static double concealedMs;
 static int audioFrameSize;
-// Used instead of SDL for surround on headphones with Spatial Audio
+// The main output, so the system can spatialize the stream. SDL is the fallback.
 static SpatialAudioRenderer* spatialRenderer;
 
 // A small cushion of audio kept queued ahead of the speaker. It grows when packets arrive late
@@ -60,6 +74,16 @@ static const double kCushionMarginMs = 10;
 static const double kCushionMaxMs = 120;
 static const double kCushionStepMs = 10;
 static const double kCushionCalmMs = 30000;
+// The cushion a network needed last time, so the next stream starts there instead of growing
+// into it with a dropout each step
+static NSString* const kCushionTargetKey = @"AudioCushionTargetMs";
+// How long concealment carries on a sound before fading to silence. The host also goes quiet
+// at the end of every sound, and concealment much longer than this sounds smeared.
+static const double kConcealMaxMs = 100;
+// The host sends nothing while the PC is quiet, so a gap longer than the largest cushion is a
+// pause in the sound, not a late packet: no cushion would have covered it, so it doesn't grow one.
+// The same as kCushionMaxMs.
+static const double kAudioPauseMs = 120;
 // How far over the target the queue may run before frames are skipped
 static const double kCushionSlackMs = 15;
 static const double kCushionFarOverMs = 60;
@@ -70,7 +94,8 @@ static struct {
     double aboveSinceMs;
     double lastSkipMs;
     double floorMs;
-    BOOL primed;
+    // Below this, the next packet is late and the gap is filled before the output runs dry
+    double lowMs;
     BOOL fadeNext;
 } cushion;
 
@@ -90,6 +115,8 @@ static struct {
     int dropped;
 } audioStats;
 
+static void feedAudio(void);
+
 static void resetAudioStats(double now)
 {
     double lastArrival = audioStats.lastArrivalMs;
@@ -105,7 +132,7 @@ static void logAudioStats(double now, double frameMs)
         return;
     }
     if (audioStats.packets > 0) {
-        Log(LOG_I, @"Audio %.0f s: %d packets, longest gap %.0f ms, %d gaps over %.0f ms, queue min %.0f avg %.0f ms, target %.0f ms, %d ran dry, %d skipped, %d dropped",
+        Log(LOG_I, @"Audio %.0f s: %d packets, longest gap %.0f ms, %d gaps over %.0f ms, queue min %.0f avg %.0f ms, target %.0f ms, %d late, %d skipped, %d dropped",
             (now - audioStats.windowStartMs) / 1000, audioStats.packets, audioStats.longestGapMs,
             audioStats.lateGaps, frameMs * 4, MAX(audioStats.queuedMinMs, 0),
             audioStats.queuedSumMs / audioStats.packets, cushion.targetMs,
@@ -311,23 +338,22 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
     memset(&cushion, 0, sizeof(cushion));
     memset(&audioStats, 0, sizeof(audioStats));
 
-    // Let the system spatialize 5.1 and 7.1 on headphones. Nothing opens an SDL device on this
-    // path, so the session has to be set up and turned on here, or the renderer plays into silence.
+    // Play through the system's sample buffer renderer, which lets it spatialize any layout on
+    // headphones, stereo included, and offer Spatial Audio and head tracking for the app.
     // Surround is the main audio, like a film, so it doesn't mix with other apps: Control Center
-    // then shows it as multichannel and Spatial Audio renders it. Stereo still mixes.
+    // then shows it as multichannel. Stereo still mixes.
     AVAudioSession* session = [AVAudioSession sharedInstance];
     [session setCategory:AVAudioSessionCategoryPlayback
              withOptions:opusConfig->channelCount > 2 ? 0 : AVAudioSessionCategoryOptionMixWithOthers
                    error:nil];
     [session setSupportsMultichannelContent:YES error:nil];
-    if (opusConfig->channelCount > 2 && [SpatialAudioRenderer isSpatialAudioActive]) {
-        NSError* activateError = nil;
-        if ([session setActive:YES error:&activateError]) {
-            spatialRenderer = [[SpatialAudioRenderer alloc] initWithSampleRate:opusConfig->sampleRate channels:opusConfig->channelCount];
-        }
-        Log(LOG_I, @"Spatial Audio renderer %@%@", spatialRenderer != nil ? @"started" : @"unavailable",
-            activateError != nil ? activateError.localizedDescription : @"");
+    NSError* activateError = nil;
+    if ([session setActive:YES error:&activateError]) {
+        spatialRenderer = [[SpatialAudioRenderer alloc] initWithSampleRate:opusConfig->sampleRate channels:opusConfig->channelCount];
     }
+    Log(LOG_I, @"Audio renderer %@ (Spatial Audio %@)%@", spatialRenderer != nil ? @"started" : @"unavailable, using SDL",
+        [SpatialAudioRenderer isSpatialAudioActive] ? @"on" : @"off",
+        activateError != nil ? activateError.localizedDescription : @"");
 
     if (spatialRenderer == nil && !openSdlAudio()) {
         ArCleanup();
@@ -336,18 +362,23 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
 
     // Ask for a short I/O buffer, so the output takes audio in small steps and a small cushion holds.
     // The session may give a longer one, which sets the cushion's floor.
-    AVAudioSession* audioSession = [AVAudioSession sharedInstance];
-    [audioSession setPreferredIOBufferDuration:0.005 error:nil];
-    double ioBufferMs = audioSession.IOBufferDuration * 1000;
+    [session setPreferredIOBufferDuration:0.005 error:nil];
+    double ioBufferMs = session.IOBufferDuration * 1000;
+    double frameMs = opusConfig->samplesPerFrame * 1000.0 / opusConfig->sampleRate;
     cushion.floorMs = MAX(kCushionMinMs, ioBufferMs + kCushionMarginMs);
-    cushion.targetMs = cushion.floorMs + kCushionStepMs;
+    cushion.lowMs = MAX(ioBufferMs, 2 * frameMs);
+    double savedTargetMs = [NSUserDefaults.standardUserDefaults doubleForKey:kCushionTargetKey];
+    cushion.targetMs = MIN(MAX(savedTargetMs - kCushionStepMs, cushion.floorMs + kCushionStepMs), kCushionMaxMs);
     Log(LOG_I, @"Audio: %d Hz, %d channels, %.1f ms packets, output takes %.1f ms at a time, keeping %.0f ms queued",
-        opusConfig->sampleRate, opusConfig->channelCount, opusConfig->samplesPerFrame * 1000.0 / opusConfig->sampleRate,
-        ioBufferMs, cushion.targetMs);
+        opusConfig->sampleRate, opusConfig->channelCount, frameMs, ioBufferMs, cushion.targetMs);
     
     audioFrameSize = opusConfig->samplesPerFrame * sizeof(short) * opusConfig->channelCount;
     audioBuffer = SDL_malloc(audioFrameSize);
-    if (audioBuffer == NULL) {
+    heldFrame = SDL_malloc(audioFrameSize);
+    concealBuffer = SDL_malloc(audioFrameSize);
+    heldFrames = 0;
+    audioThreadRaised = NO;
+    if (audioBuffer == NULL || heldFrame == NULL || concealBuffer == NULL) {
         Log(LOG_E, @"Failed to allocate audio frame buffer");
         ArCleanup();
         return -1;
@@ -364,17 +395,37 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
         ArCleanup();
         return -1;
     }
-    
-    // Don't lower other apps' audio, except for surround (see above)
-    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback
-                                     withOptions:opusConfig->channelCount > 2 ? 0 : AVAudioSessionCategoryOptionMixWithOthers
-                                           error:nil];
-    
+
+    // Fill the cushion now and keep it fed, so the output plays continuously from the start
+    // and the first sound doesn't have to start it
+    concealing = NO;
+    queueSilence(cushion.targetMs);
+    audioFeederQueue = dispatch_queue_create("Audio feeder",
+        dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
+    audioFeeder = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, DISPATCH_TIMER_STRICT, audioFeederQueue);
+    uint64_t interval = (uint64_t)(frameMs * NSEC_PER_MSEC);
+    dispatch_source_set_timer(audioFeeder, dispatch_time(DISPATCH_TIME_NOW, (int64_t)interval), interval, NSEC_PER_MSEC / 2);
+    dispatch_source_set_event_handler(audioFeeder, ^{
+        feedAudio();
+    });
+    dispatch_resume(audioFeeder);
+
     return 0;
 }
 
 void ArCleanup(void)
 {
+    if (audioFeeder != nil) {
+        dispatch_source_cancel(audioFeeder);
+        // Wait out a feed that's already running
+        dispatch_sync(audioFeederQueue, ^{});
+        audioFeeder = nil;
+        audioFeederQueue = nil;
+    }
+    if (cushion.targetMs > 0) {
+        [NSUserDefaults.standardUserDefaults setDouble:cushion.targetMs forKey:kCushionTargetKey];
+    }
+
     [spatialRenderer stop];
     spatialRenderer = nil;
 
@@ -392,6 +443,11 @@ void ArCleanup(void)
         SDL_free(audioBuffer);
         audioBuffer = NULL;
     }
+    SDL_free(heldFrame);
+    heldFrame = NULL;
+    SDL_free(concealBuffer);
+    concealBuffer = NULL;
+    heldFrames = 0;
     
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
@@ -482,63 +538,150 @@ static void fadeIn(short* samples, int frames)
     }
 }
 
+// Holds the newest decoded frame back from the output, so a skip can blend it into the frame
+// before it instead of cutting between them, which clicks
+static void holdFrame(const short* samples, int frames)
+{
+    if (heldFrames > 0) {
+        queueAudio(heldFrame, heldFrames);
+    }
+    memcpy(heldFrame, samples, (size_t)frames * audioConfig.channelCount * sizeof(short));
+    heldFrames = frames;
+}
+
+// Blends the held frame into the next one over a frame's length, which drops a frame's worth of time
+static void crossfadeIntoHeld(const short* samples, int frames)
+{
+    for (int i = 0; i < frames; i++) {
+        float gain = (float)i / frames;
+        for (int c = 0; c < audioConfig.channelCount; c++) {
+            int n = i * audioConfig.channelCount + c;
+            heldFrame[n] = (short)(heldFrame[n] * (1 - gain) + samples[n] * gain);
+        }
+    }
+}
+
+// Grows the cushion after a packet came too late for it, so the same delay is absorbed next time
+static void growCushion(double now)
+{
+    cushion.targetMs = MIN(cushion.targetMs + kCushionStepMs, kCushionMaxMs);
+    cushion.lastUnderrunMs = now;
+    cushion.lastShrinkMs = now;
+    audioStats.underruns++;
+}
+
+// Runs every frame. When the next packet is late and the queue is about to run out, it fills in
+// a frame with Opus's concealment, which carries on from the last audio. The output then never
+// runs dry, which would cut the sound and make it restart. When the PC is quiet the host sends
+// nothing, so after a while it fills with silence instead, and the next sound starts on time.
+static void feedAudio(void)
+{
+    os_unfair_lock_lock(&audioLock);
+    double queued = queuedAudioMs();
+    if (queued < cushion.lowMs) {
+        double frameMs = audioConfig.samplesPerFrame * 1000.0 / audioConfig.sampleRate;
+        if (!concealing) {
+            concealing = YES;
+            concealedMs = 0;
+        }
+        int len = concealedMs < kConcealMaxMs ?
+            opus_multistream_decode(opusDecoder, NULL, 0, concealBuffer, audioConfig.samplesPerFrame, 0) : 0;
+        if (len > 0) {
+            holdFrame(concealBuffer, len);
+            concealedMs += frameMs;
+        }
+        else {
+            // Concealment has faded out by now. Keep the output fed with silence, and fade the
+            // next sound in, since it no longer follows on from what was played.
+            if (heldFrames > 0) {
+                queueAudio(heldFrame, heldFrames);
+                heldFrames = 0;
+            }
+            queueSilence(cushion.targetMs - queued);
+            cushion.fadeNext = YES;
+        }
+    }
+    os_unfair_lock_unlock(&audioLock);
+}
+
+static void decodeAndPlaySample(char* sampleData, int sampleLength);
+
 void ArDecodeAndPlaySample(char* sampleData, int sampleLength)
 {
-    // Only when something upstream is badly stuck. Normally every packet is decoded,
-    // so the decoder's state stays continuous and packet loss concealment works.
+    if (!audioThreadRaised) {
+        // A late wakeup here is heard as a gap, like a late packet
+        pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+        audioThreadRaised = YES;
+    }
+    os_unfair_lock_lock(&audioLock);
+    decodeAndPlaySample(sampleData, sampleLength);
+    concealing = NO;
+    os_unfair_lock_unlock(&audioLock);
+}
+
+static void decodeAndPlaySample(char* sampleData, int sampleLength)
+{
     double now = nowMs();
     if (audioStats.windowStartMs == 0) {
         resetAudioStats(now);
     }
     double gapMs = audioStats.lastArrivalMs > 0 ? now - audioStats.lastArrivalMs : 0;
     audioStats.lastArrivalMs = now;
+    if (concealing && gapMs <= kAudioPauseMs) {
+        // The gap was filled in, so the output kept playing, but this packet was late
+        growCushion(now);
+        Log(LOG_I, @"Audio packet %.0f ms late, filled in; keeping %.0f ms queued", gapMs, cushion.targetMs);
+    }
     audioStats.packets++;
     audioStats.longestGapMs = MAX(audioStats.longestGapMs, gapMs);
     if (gapMs > audioConfig.samplesPerFrame * 4000.0 / audioConfig.sampleRate) {
         audioStats.lateGaps++;
     }
 
+    // Only when something upstream is badly stuck. Normally every packet is decoded,
+    // so the decoder's state stays continuous and packet loss concealment works.
     if (LiGetPendingAudioDuration() > 200) {
         audioStats.dropped++;
-        return;
-    }
-
-    int decodeLen = opus_multistream_decode(opusDecoder, (unsigned char *)sampleData, sampleLength,
-                                            (short*)audioBuffer, audioConfig.samplesPerFrame, 0);
-    if (decodeLen <= 0) {
+        cushion.fadeNext = YES;
         return;
     }
 
     if (spatialRenderer != nil && [spatialRenderer isFailing]) {
-        Log(LOG_W, @"Spatial Audio renderer stopped playing. Switching to the standard output.");
+        Log(LOG_W, @"Audio renderer stopped playing. Switching to SDL.");
         [spatialRenderer stop];
         spatialRenderer = nil;
         if (!openSdlAudio()) {
             return;
         }
-        cushion.primed = NO;
     }
 
-    double frameMs = decodeLen * 1000.0 / audioConfig.sampleRate;
+    double frameMs = audioConfig.samplesPerFrame * 1000.0 / audioConfig.sampleRate;
     double queued = queuedAudioMs();
     audioStats.queuedSumMs += queued;
     audioStats.queuedMinMs = audioStats.queuedMinMs < 0 ? queued : MIN(audioStats.queuedMinMs, queued);
     logAudioStats(now, frameMs);
 
-    if (!cushion.primed || queued <= 0) {
-        // Ran dry, or just starting: rebuild the cushion with silence, and grow it if this keeps happening
-        if (cushion.primed) {
-            cushion.targetMs = MIN(cushion.targetMs + kCushionStepMs, kCushionMaxMs);
-            cushion.lastUnderrunMs = now;
-            audioStats.underruns++;
+    if (queued <= 0) {
+        // The feeder keeps the output from running dry, so this is a stall, or the switch to SDL.
+        // Rebuild the cushion, and grow it if this packet was late rather than after a pause.
+        if (gapMs <= kAudioPauseMs && !concealing) {
+            growCushion(now);
             Log(LOG_I, @"Audio ran dry after a %.0f ms gap between packets; keeping %.0f ms queued", gapMs, cushion.targetMs);
         }
-        cushion.primed = YES;
-        cushion.lastShrinkMs = now;
         cushion.aboveSinceMs = 0;
-        queueSilence(cushion.targetMs - frameMs);
-        fadeIn((short*)audioBuffer, decodeLen);
-        queueAudio((short*)audioBuffer, decodeLen);
+        queueSilence(cushion.targetMs - frameMs - heldFrames * 1000.0 / audioConfig.sampleRate);
+        if (heldFrames > 0) {
+            // The held frame now starts from silence, and this packet follows on from it
+            fadeIn(heldFrame, heldFrames);
+        }
+        else {
+            cushion.fadeNext = YES;
+        }
+    }
+
+    int decodeLen = opus_multistream_decode(opusDecoder, (unsigned char *)sampleData, sampleLength,
+                                            (short*)audioBuffer, audioConfig.samplesPerFrame, 0);
+    if (decodeLen <= 0) {
         return;
     }
 
@@ -559,8 +702,13 @@ void ArDecodeAndPlaySample(char* sampleData, int sampleLength)
         BOOL overForAWhile = now - cushion.aboveSinceMs > 500 && now - cushion.lastSkipMs > 50;
         if (farOver || overForAWhile) {
             cushion.lastSkipMs = now;
-            cushion.fadeNext = YES;
             audioStats.skipped++;
+            if (heldFrames == decodeLen && !cushion.fadeNext) {
+                crossfadeIntoHeld((short*)audioBuffer, decodeLen);
+            }
+            else {
+                cushion.fadeNext = YES;
+            }
             return;
         }
     }
@@ -572,7 +720,7 @@ void ArDecodeAndPlaySample(char* sampleData, int sampleLength)
         fadeIn((short*)audioBuffer, decodeLen);
         cushion.fadeNext = NO;
     }
-    queueAudio((short*)audioBuffer, decodeLen);
+    holdFrame((short*)audioBuffer, decodeLen);
 }
 
 void ClStageStarting(int stage)
