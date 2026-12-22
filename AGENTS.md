@@ -21,8 +21,7 @@ The interface is SwiftUI; streaming, input and networking are Objective-C and UI
 - `MoonlightTopShelf/`: tvOS Top Shelf extension
 - `Launch Screen.xib`: iOS launch screen at the repo root. There are no storyboards.
 - `moonlight-common/moonlight-common-c`: git submodule
-- `libs/`: prebuilt SDL3, FFmpeg, opus, libexpat (gitignored, fetched by `setup-deps.py`)
-- OpenSSL comes from Swift Package Manager
+- `libs/`: prebuilt SDL3, FFmpeg, OpenSSL, opus, libexpat (gitignored, fetched by `setup-deps.py`)
 
 ## Targets and schemes
 

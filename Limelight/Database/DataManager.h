@@ -28,7 +28,4 @@
 // and makes sure a default profile is set.
 - (void) ensureStreamProfiles;
 
-- (void) updateUniqueId:(NSString*)uniqueId;
-- (NSString*) getUniqueId;
-
 @end

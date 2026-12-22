@@ -7,6 +7,9 @@
 //
 
 #import "AppDelegate.h"
+#import "CryptoManager.h"
+#import "KeychainManager.h"
+#import "Settings+CoreDataClass.h"
 
 #include "Limelight.h"
 #if !TARGET_OS_TV
@@ -35,8 +38,151 @@ static void liLogMessage(const char* format, ...)
     va_end(va);
 }
 
+- (void)migrateUniqueIdToKeychain
+{
+    OSStatus status = errSecSuccess;
+    NSString *kcUniqueId = [KeychainManager readUniqueId:&status];
+    if (kcUniqueId.length > 0) {
+        return;
+    }
+
+    if (status != errSecSuccess && status != errSecItemNotFound) {
+        Log(LOG_E, @"Keychain unavailable during uniqueId migration (%d)", (int)status);
+        return;
+    }
+
+    NSManagedObjectContext *context = [self managedObjectContext];
+    if (context == nil) {
+        return;
+    }
+
+    [context performBlockAndWait:^{
+        NSFetchRequest *fetchRequest = [[NSFetchRequest alloc] init];
+        NSEntityDescription *entity = [NSEntityDescription entityForName:@"Settings" inManagedObjectContext:context];
+        [fetchRequest setEntity:entity];
+
+        NSError *error = nil;
+        NSArray *fetchedRecords = [context executeFetchRequest:fetchRequest error:&error];
+        if (fetchedRecords == nil) {
+            Log(LOG_E, @"Failed to fetch Settings for uniqueId migration: %@", error);
+            return;
+        }
+        if (fetchedRecords.count == 0) {
+            return;
+        }
+
+        Settings *settings = [fetchedRecords objectAtIndex:0];
+        NSString *legacyUniqueId = settings.uniqueId;
+        if (legacyUniqueId.length == 0) {
+            return;
+        }
+
+        Log(LOG_I, @"Migrating uniqueId to Keychain");
+        if ([KeychainManager writeUniqueId:legacyUniqueId]) {
+            settings.uniqueId = nil;
+            NSError *saveError = nil;
+            if (![context save:&saveError]) {
+                Log(LOG_E, @"Failed to clear legacy uniqueId from Core Data: %@", saveError);
+            } else {
+#if TARGET_OS_TV
+                NSData *dbData = [NSData dataWithContentsOfURL:[self getStoreURL]];
+                [[NSUserDefaults standardUserDefaults] setObject:dbData forKey:DB_NAME];
+#endif
+                Log(LOG_I, @"uniqueId migrated to Keychain");
+            }
+        } else {
+            Log(LOG_E, @"Failed to migrate uniqueId to Keychain; preserving Core Data copy");
+        }
+    }];
+}
+
+- (NSData*)readLegacyCryptoObject:(NSString*)item
+{
+#if TARGET_OS_TV
+    return [[NSUserDefaults standardUserDefaults] dataForKey:item];
+#else
+    NSURL *url = [[self applicationDocumentsDirectory] URLByAppendingPathComponent:item];
+    return [NSData dataWithContentsOfURL:url];
+#endif
+}
+
+- (void)deleteLegacyCryptoObject:(NSString*)item
+{
+#if TARGET_OS_TV
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    if ([defaults objectForKey:item] != nil) {
+        [defaults removeObjectForKey:item];
+    }
+#else
+    NSURL *url = [[self applicationDocumentsDirectory] URLByAppendingPathComponent:item];
+    NSFileManager *fileManager = [NSFileManager defaultManager];
+    if ([fileManager fileExistsAtPath:url.path]) {
+        NSError *error = nil;
+        if (![fileManager removeItemAtURL:url error:&error]) {
+            Log(LOG_W, @"Failed to remove legacy crypto file %@: %@", item, error);
+        }
+    }
+#endif
+}
+
+- (void)deleteLegacyClientKeyPair
+{
+    [self deleteLegacyCryptoObject:@"client.crt"];
+    [self deleteLegacyCryptoObject:@"client.key"];
+    [self deleteLegacyCryptoObject:@"client.p12"];
+}
+
+- (void)migrateClientKeyPairToKeychain
+{
+    OSStatus status = errSecSuccess;
+    SecIdentityRef existingIdentity = [KeychainManager copyClientIdentity:&status];
+    if (existingIdentity != NULL) {
+        CFRelease(existingIdentity);
+        [self deleteLegacyClientKeyPair];
+        return;
+    }
+
+    if (status != errSecSuccess && status != errSecItemNotFound) {
+        Log(LOG_E, @"Keychain unavailable during client keypair migration (%d)", (int)status);
+        return;
+    }
+
+    NSData *legacyCert = [self readLegacyCryptoObject:@"client.crt"];
+    NSData *legacyKey = [self readLegacyCryptoObject:@"client.key"];
+    if (legacyCert.length == 0 || legacyKey.length == 0) {
+        return;
+    }
+
+    Log(LOG_I, @"Migrating client keypair to Keychain");
+    SecCertificateRef certRef = [CryptoManager createSecCertificateFromPem:legacyCert];
+    SecKeyRef keyRef = [CryptoManager createSecKeyFromPem:legacyKey];
+    if (certRef == NULL || keyRef == NULL) {
+        Log(LOG_E, @"Failed to parse legacy client keypair for Keychain migration");
+        if (certRef != NULL) {
+            CFRelease(certRef);
+        }
+        if (keyRef != NULL) {
+            CFRelease(keyRef);
+        }
+        return;
+    }
+
+    BOOL migrated = [KeychainManager writeClientCertificate:certRef privateKey:keyRef];
+    CFRelease(certRef);
+    CFRelease(keyRef);
+
+    if (migrated) {
+        [self deleteLegacyClientKeyPair];
+        Log(LOG_I, @"Client keypair migrated to Keychain");
+    } else {
+        Log(LOG_E, @"Failed to migrate client keypair to Keychain; preserving legacy files");
+    }
+}
+
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     LiSetLoggingCallback(liLogMessage);
+    [self migrateUniqueIdToKeychain];
+    [self migrateClientKeyPairToKeychain];
     return YES;
 }
 

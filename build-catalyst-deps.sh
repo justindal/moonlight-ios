@@ -31,10 +31,11 @@ fetch() {
     git -C "$1" clean -q -fdx
 }
 
-fetch FFmpeg https://github.com/FFmpeg/FFmpeg.git 3f890fbfd9014843c51408c8f7ab3ba4aef7d354
+fetch FFmpeg https://github.com/FFmpeg/FFmpeg.git 74e4393595cf2b5857f0da925c4e0dd74ea306e5
 fetch opus https://github.com/xiph/opus.git 22244de5a79bd1d6d623c32e72bf1954b56235be
 fetch libexpat https://github.com/libexpat/libexpat.git bbdb35e85b68284cb20ad8876c56e9b80175babb
-fetch SDL https://github.com/libsdl-org/SDL.git 147a8ee32dbf9ac02f3794964490687b6bbda1bc
+fetch SDL https://github.com/libsdl-org/SDL.git 4efb4a0d95e8187a77f2574d197e6843e483c5bf
+fetch openssl https://github.com/openssl/openssl.git e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39
 
 for ARCH in $ARCHS; do
     TARGET="$ARCH-apple-ios$OS_MIN-macabi"
@@ -71,10 +72,21 @@ for ARCH in $ARCHS; do
         cmake --build "build-$LIB-$ARCH" -j$JOBS > /dev/null
         cmake --install "build-$LIB-$ARCH" > /dev/null
     done
+
+    # OpenSSL: the simulator config matches the other slices, and the flags pick Mac Catalyst
+    rm -rf "build-openssl-$ARCH" && mkdir "build-openssl-$ARCH"
+    pushd "build-openssl-$ARCH" > /dev/null
+    CC="$(xcrun -f clang)" ../openssl/Configure "iossimulator-$ARCH-xcrun" \
+        no-shared no-tests no-apps no-legacy no-dso \
+        --prefix="$OUT/openssl" --openssldir="$OUT/openssl/ssl" --libdir=lib \
+        -isysroot "$SDK" "--target=$TARGET" > /dev/null
+    make build_libs -j$JOBS > /dev/null
+    make install_dev > /dev/null
+    popd > /dev/null
 done
 
 # Static libraries, next to the iOS and tvOS ones
-for LIB in FFmpeg/libavcodec FFmpeg/libavformat FFmpeg/libavutil opus/libopus libexpat/libexpat; do
+for LIB in FFmpeg/libavcodec FFmpeg/libavformat FFmpeg/libavutil opus/libopus libexpat/libexpat openssl/libcrypto; do
     DIR="$LIBS/$(dirname $LIB)/lib/macOS-Catalyst"
     mkdir -p "$DIR"
     lipo -create $(for ARCH in $ARCHS; do echo "$WORK/out/$ARCH/$(dirname $LIB)/lib/$(basename $LIB).a"; done) -output "$DIR/$(basename $LIB).a"

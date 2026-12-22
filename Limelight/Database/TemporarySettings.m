@@ -35,7 +35,6 @@
     self.onscreenControls = settings.onscreenControls;
     self.absoluteTouchMode = settings.absoluteTouchMode;
 #endif
-    self.uniqueId = settings.uniqueId;
     
     return self;
 }

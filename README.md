@@ -63,13 +63,13 @@ This fork rebuilds the app's interface in SwiftUI and adds features for iPad, Ma
 
    If you cloned without `--recursive`, run `git submodule update --init --recursive`.
 
-2. Download the prebuilt dependencies (SDL3, FFmpeg, opus and libexpat) into `libs/`:
+2. Download the prebuilt dependencies (SDL3, FFmpeg, OpenSSL, opus and libexpat) into `libs/`:
 
    ```bash
    python3 setup-deps.py
    ```
 
-   Run both commands again each time you pull. OpenSSL comes from Swift Package Manager, so Xcode fetches it on its own.
+   Run both commands again each time you pull.
 
 3. To build for the Mac, also build the Mac Catalyst slices, which the prebuilt release doesn't include yet. This takes a few minutes:
 
