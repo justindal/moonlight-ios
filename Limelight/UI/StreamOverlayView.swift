@@ -159,45 +159,39 @@ private extension View {
 
 // MARK: - Launch
 
+/// The game that's starting, and the step it's on.
 private struct LaunchView: View {
     let session: StreamSession
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            BoxArtBackdrop(url: session.info.boxArtURL)
 
             HStack(spacing: 32) {
                 BoxArtImage(url: session.info.boxArtURL, name: session.info.gameName)
                     .frame(width: 150, height: 200)
-                    .shadow(color: .black.opacity(0.5), radius: 20, y: 10)
 
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(session.info.gameName)
                             .font(.title.weight(.bold))
                             .lineLimit(2)
-                        Text("on \(session.info.hostName)")
+                        Text(session.info.hostName)
                             .foregroundStyle(.secondary)
                     }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        if session.stages.isEmpty {
-                            StageRow(title: String(localized: "Contacting the PC"), isComplete: false)
-                        }
-                        ForEach(session.stages) { stage in
-                            StageRow(title: stage.id.capitalizedFirst, isComplete: stage.isComplete)
-                        }
-                        if session.phase == .streaming {
-                            StageRow(title: String(localized: "Waiting for video"), isComplete: false)
-                        }
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text(step)
+                            .foregroundStyle(.secondary)
+                            .contentTransition(.opacity)
                     }
-                    .font(.subheadline)
-                    .animation(.default, value: session.stages)
+                    .animation(.default, value: step)
+                    .accessibilityElement(children: .combine)
 
                     Button("Cancel") { session.disconnect() }
                         .buttonStyle(.bordered)
-                        .padding(.top, 4)
+                        .tint(.primary)
 
                     TipView(StreamMenuTip())
                         .tipBackground(.ultraThinMaterial)
@@ -207,27 +201,14 @@ private struct LaunchView: View {
             .padding(32)
         }
     }
-}
 
-private struct StageRow: View {
-    let title: String
-    let isComplete: Bool
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Group {
-                if isComplete {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.moonlightAccent)
-                } else {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-            }
-            .frame(width: 18)
-            Text(title)
-                .foregroundStyle(isComplete ? .secondary : .primary)
+    /// The step under way, or the last one done while the next hasn't been reported yet.
+    private var step: String {
+        if session.phase == .streaming { return String(localized: "Waiting for video") }
+        guard let stage = session.stages.last(where: { !$0.isComplete }) ?? session.stages.last else {
+            return String(localized: "Contacting the PC")
         }
+        return stage.id.capitalizedFirst
     }
 }
 
@@ -239,21 +220,15 @@ private struct LaunchFailedView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            BoxArtBackdrop(url: session.info.boxArtURL)
 
             ScrollView {
-                VStack(spacing: 14) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 40))
-                        .foregroundStyle(.orange)
-                        .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 12) {
                     Text(title)
-                        .font(.title2.weight(.bold))
+                        .font(.title.weight(.bold))
                     Text(message)
                         .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Button("Done") { session.disconnect() }
                             .prominentButtonStyle()
                         if session.info.canWake {
@@ -263,28 +238,17 @@ private struct LaunchFailedView: View {
                         Link("Troubleshooting", destination: URL(string: "https://github.com/moonlight-stream/moonlight-docs/wiki/Troubleshooting")!)
                             .buttonStyle(.bordered)
                     }
+                    .tint(.primary)
                     .controlSize(.large)
-                    .padding(.top, 6)
+                    .padding(.top, 12)
                 }
-                .frame(maxWidth: 460)
+                .frame(maxWidth: 520, alignment: .leading)
                 .padding(32)
                 .frame(maxWidth: .infinity)
             }
+            .defaultScrollAnchor(.center, for: .alignment)
             .scrollBounceBehavior(.basedOnSize)
         }
-    }
-}
-
-/// The game's art blurred behind the launch screen.
-private struct BoxArtBackdrop: View {
-    let url: URL?
-
-    var body: some View {
-        BoxArtImage(url: url, name: nil, cornerRadius: 0)
-            .blur(radius: 50)
-            .opacity(0.45)
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
     }
 }
 
@@ -292,7 +256,7 @@ private struct BoxArtBackdrop: View {
 private struct BoxArtImage: View {
     let url: URL?
     let name: String?
-    var cornerRadius: CGFloat = 14
+    var cornerRadius = Metrics.posterRadius
     @State private var image: UIImage?
 
     var body: some View {
@@ -367,27 +331,38 @@ private struct StreamMenu: View {
         VStack(alignment: .leading, spacing: 16) {
             header
 
-            HStack(spacing: 10) {
-                MenuTile("Disconnect", systemImage: "rectangle.portrait.and.arrow.right", tint: .primary) { session.disconnect() }
-                MenuTile("Quit Game", systemImage: "power", tint: .red) { session.quitGame() }
-                MenuTile("Keyboard", systemImage: "keyboard", tint: .primary) { session.showKeyboard() }
-                MenuTile("Paste", systemImage: "doc.on.clipboard", tint: .primary) { session.pasteClipboard() }
+            HStack(spacing: 8) {
+                MenuButton("Keyboard") { session.showKeyboard() }
+                Menu {
+                    ForEach(SpecialKey.allCases) { key in
+                        Button(key.title) { session.send(key) }
+                    }
+                } label: {
+                    MenuButtonLabel(title: "Special Keys")
+                }
+                .buttonStyle(.plain)
+                MenuButton("Paste") { session.pasteClipboard() }
                 if session.canCopyFromPC {
-                    MenuTile("Copy from PC", systemImage: "doc.on.doc", tint: .primary) { session.copyFromPC() }
+                    MenuButton("Copy from PC") { session.copyFromPC() }
                 }
             }
 
             options
+
+            // Leaving is apart from the rest, and says what happens to the game
+            HStack(spacing: 8) {
+                MenuButton("Disconnect", detail: "Leaves the game running") { session.disconnect() }
+                MenuButton("Quit Game", detail: "Closes it on the PC", role: .destructive) { session.quitGame() }
+            }
 
             if let hint {
                 Text(hint)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 4)
             }
         }
-        .padding(18)
+        .padding(20)
     }
 
     private var header: some View {
@@ -405,11 +380,11 @@ private struct StreamMenu: View {
             Button {
                 session.closeMenu()
             } label: {
-                Label("Resume", systemImage: "play.fill")
+                Text("Resume")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.black)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 34)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 44)
                     .background(Color.moonlightAccent, in: .capsule)
                     .contentShape(.capsule)
             }
@@ -423,27 +398,7 @@ private struct StreamMenu: View {
     /// One row per setting, each with the same kind of control, in a single grouped panel.
     private var options: some View {
         VStack(spacing: 0) {
-            MenuOptionRow("Special Keys", systemImage: "command") {
-                Menu {
-                    ForEach(SpecialKey.allCases) { key in
-                        Button(key.title) { session.send(key) }
-                    }
-                } label: {
-                    #if targetEnvironment(macCatalyst)
-                    Text("Send")
-                    #else
-                    HStack(spacing: 6) {
-                        Text("Send")
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption2.weight(.semibold))
-                    }
-                    #endif
-                }
-                .buttonStyle(.bordered)
-                .fixedSize()
-            }
-
-            MenuOptionRow("Stats", systemImage: "chart.bar.xaxis") {
+            MenuOptionRow("Stats") {
                 Picker("Stats", selection: $session.statsMode) {
                     Text("Off").tag(StreamSession.StatsMode.off)
                     Text("Compact").tag(StreamSession.StatsMode.compact)
@@ -451,7 +406,7 @@ private struct StreamMenu: View {
                 }
             }
 
-            MenuOptionRow("Video", systemImage: "aspectratio") {
+            MenuOptionRow("Video") {
                 Picker("Video", selection: $session.fillsScreen) {
                     Text("Fit").tag(false)
                     Text("Fill").tag(true)
@@ -459,7 +414,7 @@ private struct StreamMenu: View {
             }
 
             #if os(iOS) && !targetEnvironment(macCatalyst)
-            MenuOptionRow("Touch", systemImage: "hand.tap") {
+            MenuOptionRow("Touch") {
                 Picker("Touch", selection: $session.touchMode) {
                     Text("Trackpad").tag(0)
                     Text("Direct").tag(1)
@@ -469,7 +424,7 @@ private struct StreamMenu: View {
             #endif
 
             if !GCController.controllers().isEmpty {
-                MenuOptionRow("Gamepad", systemImage: "gamecontroller") {
+                MenuOptionRow("Gamepad") {
                     Picker("Gamepad", selection: $session.controllerMouseMode) {
                         Text("Game").tag(false)
                         Text("Mouse").tag(true)
@@ -480,13 +435,12 @@ private struct StreamMenu: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.horizontal, 14)
-                        .padding(.bottom, 10)
+                        .padding(.bottom, 8)
                 }
             }
 
             if session.controlsMode != nil {
-                MenuOptionRow("On-Screen Controls", systemImage: "dpad") {
+                MenuOptionRow("On-Screen Controls") {
                     HStack(spacing: 8) {
                         Picker("On-Screen Controls", selection: $session.controlsMode) {
                             Text("Off").tag(StreamSession.ControlsMode?.some(.off))
@@ -510,8 +464,6 @@ private struct StreamMenu: View {
                 }
             }
         }
-        .padding(.vertical, 4)
-        .background(.white.opacity(0.06), in: .rect(cornerRadius: 16, style: .continuous))
         .pickerStyle(.segmented)
         .tint(.white)
         .animation(.default, value: session.controllerMouseMode)
@@ -530,74 +482,78 @@ private struct StreamMenu: View {
 
     private var qualityLine: String {
         let mbps = (Double(session.info.bitrateKbps) / 1000).formatted(.number.precision(.fractionLength(0...1)))
-        return "\(session.info.hostName) · \(session.info.profileName) · \(session.info.resolution) \(session.info.frameRate) fps · \(mbps) Mbps"
+        return String(localized: "\(session.info.hostName), \(session.info.resolution) at \(session.info.frameRate) fps, \(mbps) Mbps")
     }
 }
 
-private struct MenuTile: View {
+/// A command in the menu, with a line saying what it does where the name alone isn't clear.
+private struct MenuButton: View {
     let title: LocalizedStringKey
-    let systemImage: String
-    let tint: Color
+    var detail: LocalizedStringKey?
+    var role: ButtonRole?
     let action: () -> Void
 
-    init(_ title: LocalizedStringKey, systemImage: String, tint: Color, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, role: ButtonRole? = nil, action: @escaping () -> Void) {
         self.title = title
-        self.systemImage = systemImage
-        self.tint = tint
+        self.detail = detail
+        self.role = role
         self.action = action
     }
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 20, weight: .medium))
-                    .frame(height: 24)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(.caption.weight(.medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .foregroundStyle(tint)
-            .frame(maxWidth: .infinity, minHeight: 64)
-            .background(.white.opacity(0.08), in: .rect(cornerRadius: 14, style: .continuous))
-            .contentShape(.rect)
+        Button(role: role, action: action) {
+            MenuButtonLabel(title: title, detail: detail, isDestructive: role == .destructive)
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct MenuButtonLabel: View {
+    let title: LocalizedStringKey
+    var detail: LocalizedStringKey?
+    var isDestructive = false
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(isDestructive ? Color.red : .primary)
+            if let detail {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, minHeight: detail == nil ? 44 : 56)
+        .background(.white.opacity(0.1), in: .rect(cornerRadius: Metrics.panelRadius))
+        .contentShape(.rect)
     }
 }
 
 /// A setting in the menu: its name on the leading side, its control on the trailing side.
 private struct MenuOptionRow<Control: View>: View {
     let title: LocalizedStringKey
-    let systemImage: String
     @ViewBuilder let control: Control
 
-    init(_ title: LocalizedStringKey, systemImage: String, @ViewBuilder control: () -> Control) {
+    init(_ title: LocalizedStringKey, @ViewBuilder control: () -> Control) {
         self.title = title
-        self.systemImage = systemImage
         self.control = control()
     }
 
     var body: some View {
         HStack(spacing: 12) {
-            Label {
-                Text(title)
-                    .lineLimit(1)
-            } icon: {
-                Image(systemName: systemImage)
-                    .frame(width: 22)
-                    .foregroundStyle(.secondary)
-            }
-            .layoutPriority(1)
+            Text(title)
+                .lineLimit(1)
+                .layoutPriority(1)
             Spacer(minLength: 8)
             control
                 .labelsHidden()
                 .frame(width: 280, alignment: .trailing)
         }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 42)
+        .frame(minHeight: 44)
     }
 }
 
@@ -630,9 +586,11 @@ private struct StatsHUD: View {
             case .compact:
                 if let stats = CompactStats(session.statsText) {
                     HStack(spacing: 8) {
-                        Circle()
-                            .fill(session.isConnectionPoor ? Color.orange : Color.green)
-                            .frame(width: 7, height: 7)
+                        if session.isConnectionPoor {
+                            Image(systemName: "wifi.exclamationmark")
+                                .foregroundStyle(.orange)
+                                .accessibilityLabel("Poor connection")
+                        }
                         Text(stats.summary)
                             .monospacedDigit()
                     }
@@ -669,7 +627,7 @@ private struct CompactStats {
 
     var summary: String {
         if let latency {
-            return "\(fps) fps · \(latency) ms"
+            return "\(fps) fps, \(latency) ms"
         }
         return "\(fps) fps"
     }

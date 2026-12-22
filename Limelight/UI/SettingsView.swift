@@ -8,7 +8,6 @@ struct SettingsView: View {
     private let showsDoneButton: Bool
     @AppStorage(StartScreen.storageKey) private var startScreen = StartScreen.defaultValue.rawValue
     @AppStorage(TapAction.storageKey) private var tapAction = TapAction.plays
-    @AppStorage("disableAutoFullScreen") private var disableAutoFullScreen = false
     @Environment(\.scenePhase) private var scenePhase
 
     private let device = DeviceCapabilities.current
@@ -21,23 +20,29 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack(path: $path) {
             Form {
+                profilesSection
+                inputSection
+
+                Section("Stream") {
+                    NavigationLink("Video") { VideoSettingsView(store: store) }
+                    NavigationLink("Displays") { DisplaySettingsView(store: store) }
+                }
+
                 Section {
-                    Picker(selection: $startScreen) {
+                    Picker("Start Screen", selection: $startScreen) {
                         ForEach(StartScreen.allCases) { screen in
                             Text(screen.title).tag(screen.rawValue)
                         }
-                    } label: {
-                        SettingsLabel("Start Screen", systemImage: "house")
                     }
                     .pickerStyle(.navigationLink)
-                    Picker(selection: $tapAction) {
+                    Picker("Choosing a Game", selection: $tapAction) {
                         ForEach(TapAction.allCases) { action in
                             Text(action.title).tag(action)
                         }
-                    } label: {
-                        SettingsLabel("Choosing a Game", systemImage: "hand.tap")
                     }
                     .pickerStyle(.navigationLink)
+                } header: {
+                    Text("App")
                 } footer: {
                     if tapAction == .showsOptions {
                         Text("Pick a profile for one launch or save one for the game, then play.")
@@ -46,91 +51,8 @@ struct SettingsView: View {
                     }
                 }
 
-                profilesSection
-                inputSection
-
                 Section {
-                    Toggle(isOn: $store.statsOverlay) {
-                        SettingsLabel("Performance Stats", systemImage: "chart.bar.xaxis")
-                    }
-                    Toggle(isOn: $store.fullChroma) {
-                        SettingsLabel("4:4:4 Color", systemImage: "paintpalette")
-                    }
-                    Picker(selection: $store.metalRenderer) {
-                        Text("System").tag(false)
-                        Text("Metal").tag(true)
-                    } label: {
-                        SettingsLabel("Renderer", systemImage: "cpu")
-                    }
-                    if store.metalRenderer, SettingsStore.Upscaling.available.count > 1 {
-                        Picker(selection: $store.upscaling) {
-                            ForEach(SettingsStore.Upscaling.available) { option in
-                                Text(option.title).tag(option)
-                            }
-                        } label: {
-                            SettingsLabel("Upscaling", systemImage: "arrow.up.backward.and.arrow.down.forward")
-                        }
-                    }
-                    #if targetEnvironment(macCatalyst)
-                    Toggle(isOn: Binding(get: { !disableAutoFullScreen }, set: { disableAutoFullScreen = !$0 })) {
-                        SettingsLabel("Auto Full Screen", systemImage: "arrow.up.left.and.arrow.down.right")
-                    }
-                    #endif
-                    #if os(iOS)
-                    Toggle(isOn: $store.pictureInPicture) {
-                        SettingsLabel("Picture in Picture", systemImage: "pip")
-                    }
-                    Toggle(isOn: $store.externalDisplay) {
-                        SettingsLabel("Use External Display", systemImage: "tv")
-                    }
-                    #endif
-                } header: {
-                    Text("Display")
-                } footer: {
-                    #if os(iOS)
-                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency, and can upscale a stream that's smaller than the screen. Both are experimental. MetalFX is the lighter upscaler. Super Resolution sharpens low-resolution streams, like 720p on a slow connection, and works best below 1080p. Picture in Picture needs the System renderer. With an external display, the video plays there and this screen keeps touch and controls.")
-                    #else
-                    Text("4:4:4 color keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth. The Metal renderer can cut latency. Both are experimental. Super Resolution sharpens low-resolution streams, like 720p on a slow connection, and works best below 1080p.")
-                    #endif
-                }
-
-                Section {
-                    Picker(selection: $store.virtualDisplay) {
-                        ForEach(SettingsStore.VirtualDisplay.allCases) { option in
-                            Text(option.title).tag(option)
-                        }
-                    } label: {
-                        SettingsLabel("Virtual Display", systemImage: "display")
-                    }
-                    Picker(selection: $store.renderScale) {
-                        ForEach(SettingsStore.renderScales, id: \.self) { scale in
-                            Text("\(scale)%").tag(scale)
-                        }
-                    } label: {
-                        SettingsLabel("PC Render Scale", systemImage: "square.resize")
-                    }
-                } header: {
-                    Text("PC Display")
-                } footer: {
-                    Text("Apollo and Vibeshine can make a virtual display on the PC at your stream's resolution, so with Match Display the picture fits this screen without black bars. Render scale draws the game larger or smaller than the stream, sharpening it or saving the PC work. Other PCs ignore both.")
-                }
-
-                Section {
-                    Toggle(isOn: $store.powerAdaptation) {
-                        SettingsLabel("Adapt to Heat and Battery", systemImage: "thermometer.medium")
-                    }
-                } header: {
-                    Text("Performance")
-                } footer: {
-                    Text("When a stream starts in Low Power Mode, it runs at 60 FPS. When the device is hot, the bitrate is lowered by a quarter.")
-                }
-
-                Section("App") {
-                    NavigationLink {
-                        AboutView()
-                    } label: {
-                        SettingsLabel("About Moonlight", systemImage: "info")
-                    }
+                    NavigationLink("About Moonlight") { AboutView() }
                 }
             }
             .tabRootTitle("Settings")
@@ -164,10 +86,8 @@ struct SettingsView: View {
             }
             .onMove { store.move(fromOffsets: $0, toOffset: $1) }
 
-            Button {
+            Button("New Profile") {
                 path.append(store.addProfile().objectID)
-            } label: {
-                SettingsLabel("New Profile", systemImage: "plus")
             }
         } header: {
             Text("Stream Profiles")
@@ -177,14 +97,14 @@ struct SettingsView: View {
     }
 
     private var inputSection: some View {
-        Section("Input") {
+        Section("Controls") {
             #if os(iOS)
             Picker(selection: $store.touchMode) {
                 Text("Trackpad").tag(SettingsStore.TouchMode.trackpad)
                 Text("Direct Touch").tag(SettingsStore.TouchMode.direct)
                 Text("Multitouch").tag(SettingsStore.TouchMode.multitouch)
             } label: {
-                SettingsLabel("Touch Mode", systemImage: "hand.tap")
+                Text("Touch Mode")
             }
             .pickerStyle(.navigationLink)
 
@@ -192,7 +112,7 @@ struct SettingsView: View {
                 NavigationLink {
                     PencilSettingsView()
                 } label: {
-                    SettingsLabel("Apple Pencil", systemImage: "applepencil")
+                    Text("Apple Pencil")
                 }
             }
             #endif
@@ -203,7 +123,7 @@ struct SettingsView: View {
                 LabeledContent {
                     Text(controllerSummary)
                 } label: {
-                    SettingsLabel("Controllers", systemImage: "gamecontroller")
+                    Text("Controllers")
                 }
             }
 
@@ -214,7 +134,7 @@ struct SettingsView: View {
                 LabeledContent {
                     Text(store.onScreenControls.title)
                 } label: {
-                    SettingsLabel("On-Screen Controls", systemImage: "circle.grid.3x3")
+                    Text("On-Screen Controls")
                 }
             }
             .disabled(store.absoluteTouchMode)
@@ -223,7 +143,7 @@ struct SettingsView: View {
             NavigationLink {
                 KeyboardMouseView(store: store)
             } label: {
-                SettingsLabel("Keyboard & Mouse", systemImage: "keyboard")
+                Text("Keyboard & Mouse")
             }
         }
     }
@@ -240,16 +160,134 @@ private struct ProfileRow: View {
     let device: DeviceCapabilities
 
     var body: some View {
-        LabeledContent {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(profile.name ?? "")
+                if isDefault {
+                    Spacer(minLength: 12)
+                    Text("Default")
+                        .foregroundStyle(.secondary)
+                }
+            }
             Text(summary)
-        } label: {
-            SettingsLabel(verbatim: profile.name ?? "", systemImage: "bolt.fill", subtitle: isDefault ? Text("Default") : nil)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var summary: String {
         let resolution = ResolutionPreset.shortTitle(width: Int(profile.width), height: Int(profile.height), on: device)
-        return "\(resolution) · \(profile.framerate) fps"
+        return String(localized: "\(resolution) at \(profile.framerate) fps, \(Bitrate.formatted(profile.bitrate)) Mbps")
+    }
+}
+
+/// How the stream is drawn. Each option says what it costs, right under it.
+private struct VideoSettingsView: View {
+    @Bindable var store: SettingsStore
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Performance Stats", isOn: $store.statsOverlay)
+            } footer: {
+                Text("Shows the frame rate and latency over the stream.")
+            }
+            Section {
+                Toggle("Adapt to Heat and Battery", isOn: $store.powerAdaptation)
+            } footer: {
+                Text("When a stream starts in Low Power Mode, it runs at 60 fps. When the device is hot, the bitrate is lowered by a quarter.")
+            }
+            Section {
+                Toggle("4:4:4 Color", isOn: $store.fullChroma)
+            } header: {
+                Text("Experimental")
+            } footer: {
+                Text("Keeps small text sharp, but needs HEVC, a recent Sunshine and more bandwidth.")
+            }
+            Section {
+                Picker("Renderer", selection: $store.metalRenderer) {
+                    Text("System").tag(false)
+                    Text("Metal").tag(true)
+                }
+                if store.metalRenderer, SettingsStore.Upscaling.available.count > 1 {
+                    Picker("Upscaling", selection: $store.upscaling) {
+                        ForEach(SettingsStore.Upscaling.available) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                }
+            } footer: {
+                if store.metalRenderer, SettingsStore.Upscaling.available.count > 1 {
+                    Text("MetalFX is the lighter upscaler. Super Resolution sharpens low-resolution streams, like 720p on a slow connection, and works best below 1080p.")
+                } else {
+                    #if os(iOS)
+                    Text("Metal can cut latency, and can upscale a stream that's smaller than the screen. Picture in Picture needs the System renderer.")
+                    #else
+                    Text("Metal can cut latency.")
+                    #endif
+                }
+            }
+        }
+        .formTint()
+        .navigationTitle("Video")
+        .inlineNavigationTitle()
+        .onDisappear { store.save() }
+    }
+}
+
+/// Where the stream shows on this side, and the display the PC makes for it.
+private struct DisplaySettingsView: View {
+    @Bindable var store: SettingsStore
+    @AppStorage("disableAutoFullScreen") private var disableAutoFullScreen = false
+
+    var body: some View {
+        Form {
+            #if targetEnvironment(macCatalyst)
+            Section {
+                Toggle("Auto Full Screen", isOn: Binding(get: { !disableAutoFullScreen }, set: { disableAutoFullScreen = !$0 }))
+            } footer: {
+                Text("Fills the screen when a stream starts.")
+            }
+            #endif
+            #if os(iOS)
+            Section {
+                Toggle("Picture in Picture", isOn: $store.pictureInPicture)
+            } footer: {
+                Text("Keeps the video in a small window when you leave the app.")
+            }
+            Section {
+                Toggle("Use External Display", isOn: $store.externalDisplay)
+            } footer: {
+                Text("The video plays on the connected display, and this screen keeps touch and controls.")
+            }
+            #endif
+            Section {
+                Picker("Virtual Display", selection: $store.virtualDisplay) {
+                    ForEach(SettingsStore.VirtualDisplay.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
+                }
+            } header: {
+                Text("On the PC")
+            } footer: {
+                Text("Apollo and Vibeshine can make a display at your stream's resolution. With Match Display, the picture fits this screen without black bars.")
+            }
+            Section {
+                Picker("Render Scale", selection: $store.renderScale) {
+                    ForEach(SettingsStore.renderScales, id: \.self) { scale in
+                        Text("\(scale)%").tag(scale)
+                    }
+                }
+            } footer: {
+                Text("Draws the game larger than the stream to sharpen it, or smaller to save the PC work. Also needs Apollo or Vibeshine.")
+            }
+        }
+        .formTint()
+        .navigationTitle("Displays")
+        .inlineNavigationTitle()
+        .onDisappear { store.save() }
     }
 }
 

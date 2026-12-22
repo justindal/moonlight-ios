@@ -36,24 +36,24 @@ struct GameOptionsSheet: View {
 
                 Section {
                     Toggle(isOn: Binding(get: { game.isFavorite }, set: { hosts.setFavorite($0, for: game) })) {
-                        Label("Favorite", systemImage: "star")
+                        Text("Favorite")
                     }
                     Toggle(isOn: Binding(get: { game.isHidden }, set: { hosts.setHidden($0, for: game) })) {
-                        Label("Hidden", systemImage: "eye.slash")
+                        Text("Hidden")
                     }
                     if game.isRunning {
                         Button(role: .destructive) {
                             Task { await quit() }
                         } label: {
-                            Label(isQuitting ? "Quitting…" : "Quit Game", systemImage: "xmark.circle")
+                            Text(isQuitting ? "Quitting…" : "Quit Game")
                         }
                         .disabled(isQuitting)
                     }
                 }
             }
             .formTint()
-            .navigationTitle(game.name)
             #if os(iOS)
+            .contentMargins(.top, 0, for: .scrollContent)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
@@ -65,13 +65,15 @@ struct GameOptionsSheet: View {
                 playButton
             }
         }
+        .tint(.moonlightAccent)
+        .solidSheetBackground()
         .onAppear {
             let saved = settings.gameProfile(for: game.id)
             profileUUID = saved?.uuid
             remembers = saved != nil
         }
         #if os(iOS)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.fraction(0.65), .large])
         #endif
     }
 
@@ -79,14 +81,15 @@ struct GameOptionsSheet: View {
 
     private var header: some View {
         HStack(spacing: 16) {
-            BoxArtView(game: game, cornerRadius: 8)
+            BoxArtView(game: game)
                 .aspectRatio(3 / 4, contentMode: .fit)
                 .frame(width: 72)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(game.name)
-                    .font(.headline)
+                    .font(.title3.weight(.semibold))
                     .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
                 Text(game.isRunning ? String(localized: "Running on \(game.hostName)") : game.hostName)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -128,7 +131,10 @@ struct GameOptionsSheet: View {
         }
         .prominentButtonStyle()
         .padding(.horizontal)
-        .padding(.bottom, 8)
+        .padding(.vertical, 8)
+        #if os(iOS)
+        .background(Color(.systemGroupedBackground))
+        #endif
     }
 
     // MARK: Profiles
@@ -149,7 +155,7 @@ struct GameOptionsSheet: View {
     private var footer: String {
         guard let profile = chosenProfile else { return "" }
         let resolution = ResolutionPreset.shortTitle(width: Int(profile.width), height: Int(profile.height), on: device)
-        let summary = "\(resolution) · \(profile.framerate) fps · \(Bitrate.formatted(profile.bitrate)) Mbps"
+        let summary = String(localized: "\(resolution) at \(profile.framerate) fps, \(Bitrate.formatted(profile.bitrate)) Mbps")
         if profileUUID != nil && !remembers && settings.focusProfile == nil {
             return String(localized: "\(summary). Just for this launch.")
         }
@@ -182,12 +188,7 @@ struct GameOptionsSheet: View {
 
     private func quit() async {
         isQuitting = true
-        if !(await hosts.quit(on: game.hostID)) {
-            hosts.alert = AlertMessage(
-                title: String(localized: "Couldn't Quit"),
-                message: String(localized: "The game was started on another device, or the PC didn't respond. Quit it on the PC.")
-            )
-        }
+        await hosts.quitOrExplain(game)
         isQuitting = false
     }
 }

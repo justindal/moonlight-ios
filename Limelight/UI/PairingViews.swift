@@ -29,7 +29,7 @@ struct AddPCSheet: View {
                                 dismiss()
                             } label: {
                                 HStack {
-                                    Label(host.name, systemImage: "desktopcomputer")
+                                    Text(host.name)
                                     Spacer()
                                     Text("Pair")
                                         .foregroundStyle(Color.moonlightAccent)
@@ -76,10 +76,10 @@ struct AddPCSheet: View {
 
                 Section {
                     Link(destination: URL(string: "https://github.com/moonlight-stream/moonlight-docs/wiki/Setup-Guide")!) {
-                        Label("Setup Guide", systemImage: "book")
+                        Text("Setup Guide")
                     }
                     Link(destination: URL(string: "https://github.com/moonlight-stream/moonlight-docs/wiki/Troubleshooting")!) {
-                        Label("Troubleshooting", systemImage: "wrench.and.screwdriver")
+                        Text("Troubleshooting")
                     }
                 }
             }
@@ -93,6 +93,7 @@ struct AddPCSheet: View {
         }
         .tint(.moonlightAccent)
         .presentationDetents([.medium, .large])
+        .solidSheetBackground()
     }
 
     private func add() {
@@ -141,6 +142,7 @@ struct PairingSheet: View {
         }
         .tint(.moonlightAccent)
         .presentationDetents([.medium, .large])
+        .solidSheetBackground()
         .interactiveDismissDisabled(isWaiting)
         .onDisappear {
             if hosts.pairing != nil && hosts.pairing?.phase != .paired {
@@ -166,34 +168,31 @@ struct PairingSheet: View {
             Spacer()
 
         case .waitingForPIN(let pin):
-            Text("Enter this PIN on your PC")
-                .font(.headline)
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Enter this PIN on your PC")
+                        .font(.title2.weight(.bold))
+                    Text("Open Sunshine's web UI on the PC, usually at localhost:47990, and go to PIN. With GeForce Experience, a prompt appears instead.")
+                        .foregroundStyle(.secondary)
+                }
 
-            PINDigits(pin: pin)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("PIN \(pin.map(String.init).joined(separator: " "))")
+                PINDigits(pin: pin)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("PIN \(pin.map(String.init).joined(separator: " "))")
 
-            #if os(iOS)
-            Button {
-                UIPasteboard.general.string = pin
-            } label: {
-                Label("Copy PIN", systemImage: "doc.on.doc")
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Waiting for the PC…")
+                        .foregroundStyle(.secondary)
+                    #if os(iOS)
+                    Spacer()
+                    Button("Copy PIN") { UIPasteboard.general.string = pin }
+                        .buttonStyle(.bordered)
+                    #endif
+                }
             }
-            .buttonStyle(.bordered)
-            #endif
-
-            Text("In Sunshine, open the web UI and go to PIN. With GeForce Experience, a prompt appears on the PC.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            HStack(spacing: 8) {
-                ProgressView()
-                Text("Waiting for the PC…")
-                    .foregroundStyle(.secondary)
-            }
-            .font(.subheadline)
+            .frame(maxWidth: 480, maxHeight: .infinity, alignment: .topLeading)
 
         case .paired:
             Spacer()
@@ -227,21 +226,17 @@ struct PairingSheet: View {
     }
 }
 
-/// The PIN in big boxes that grow with the text size.
+/// The PIN, big enough to read from across the desk.
 private struct PINDigits: View {
     let pin: String
-    @ScaledMetric(relativeTo: .largeTitle) private var width: CGFloat = 56
-    @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 72
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 72
 
     var body: some View {
-        HStack(spacing: 10) {
-            ForEach(Array(pin.enumerated()), id: \.offset) { _, digit in
-                Text(String(digit))
-                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
-                    .monospacedDigit()
-                    .frame(width: width, height: height)
-                    .background(.background.secondary, in: .rect(cornerRadius: 14, style: .continuous))
-            }
-        }
+        Text(pin)
+            .font(.system(size: size, weight: .semibold))
+            .monospacedDigit()
+            .tracking(size * 0.16)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
     }
 }

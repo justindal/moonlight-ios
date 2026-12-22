@@ -2,52 +2,31 @@ import SwiftUI
 
 // Color.moonlightAccent comes from the generated asset symbols for MoonlightAccent in Images.xcassets.
 
-/// A settings row label with its symbol on a small neutral tile.
-struct SettingsLabel: View {
-    let title: Text
-    let systemImage: String
-    var subtitle: Text?
-    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 15
-    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
+/// The app's few shared measurements. Posters get the tighter corner, panels the softer one.
+enum Metrics {
+    static let posterRadius: CGFloat = 8
+    static let panelRadius: CGFloat = 12
+    #if os(tvOS)
+    static let shelfPosterWidth: CGFloat = 220
+    static let shelfSpacing: CGFloat = 40
+    static let sectionSpacing: CGFloat = 64
+    #else
+    static let shelfPosterWidth: CGFloat = 112
+    static let shelfSpacing: CGFloat = 12
+    static let sectionSpacing: CGFloat = 36
+    #endif
+}
 
-    init(_ title: LocalizedStringKey, systemImage: String) {
-        self.title = Text(title)
-        self.systemImage = systemImage
-    }
-
-    init(verbatim title: String, systemImage: String, subtitle: Text? = nil) {
-        self.title = Text(verbatim: title)
-        self.systemImage = systemImage
-        self.subtitle = subtitle
-    }
-
-    var body: some View {
-        Label {
-            if let subtitle {
-                VStack(alignment: .leading, spacing: 2) {
-                    title
-                    subtitle
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                title
-            }
-        } icon: {
-            Image(systemName: systemImage)
-                .font(.system(size: iconSize, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: tileSize, height: tileSize)
-                .background(Color(white: 0.23), in: .rect(cornerRadius: 7, style: .continuous))
-                .accessibilityHidden(true)
-        }
-    }
+extension Color {
+    /// The accent as a fill. The light mode accent is darkened to work as text, which looks muddy on a button.
+    static let moonlightGold = Color(red: 0.949, green: 0.714, blue: 0.329)
 }
 
 extension View {
     /// A filled accent button. Dark text reads better than white on the gold in both appearances.
     func prominentButtonStyle() -> some View {
         buttonStyle(.borderedProminent)
+            .tint(.moonlightGold)
             .foregroundStyle(.black)
     }
 
@@ -115,6 +94,18 @@ extension View {
         self
         #else
         navigationTitle(title)
+        #endif
+    }
+}
+
+extension View {
+    /// A solid sheet. The default glass lets the game art behind it show through the text.
+    @ViewBuilder
+    func solidSheetBackground() -> some View {
+        #if os(iOS)
+        presentationBackground(Color(.systemGroupedBackground))
+        #else
+        self
         #endif
     }
 }

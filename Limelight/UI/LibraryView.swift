@@ -76,23 +76,12 @@ struct LibraryView: View {
                     ForEach(sections, id: \.title) { section in
                         Section {
                             ForEach(section.games) { game in
-                                Button {
-                                    hosts.open(game)
-                                } label: {
-                                    GameTile(game: game, showsHost: section.showsHost)
-                                }
-                                .tileButtonStyle()
-                                .contextMenu { GameMenu(game: game) }
-                                .controllerFocusable(id: game.id) {
-                                    hosts.open(game)
-                                } secondaryAction: {
-                                    hosts.optionsGame = game
-                                }
+                                GameButton(game: game, showsHost: section.showsHost)
                             }
                         } header: {
                             if !section.title.isEmpty {
                                 Text(section.title)
-                                    .font(.title3.weight(.semibold))
+                                    .font(.title2.weight(.bold))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .accessibilityAddTraits(.isHeader)
                             }
@@ -145,16 +134,24 @@ struct LibraryView: View {
         let showsHost: Bool
     }
 
-    /// One untitled section, or a section for each PC.
+    /// A section for each PC when grouping, otherwise favorites and then the rest. Search results stay in one list.
     private var sections: [LibrarySection] {
         let games = visibleGames
-        guard groupsByPC, hostFilter == nil, hosts.hosts.count > 1 else {
-            return [LibrarySection(title: "", games: games, showsHost: hostFilter == nil && hosts.hosts.count > 1)]
+        let showsHost = hostFilter == nil && hosts.hosts.count > 1
+        if groupsByPC, showsHost {
+            return hosts.hosts.compactMap { host in
+                let hostGames = games.filter { $0.hostID == host.id }
+                return hostGames.isEmpty ? nil : LibrarySection(title: host.name, games: hostGames, showsHost: false)
+            }
         }
-        return hosts.hosts.compactMap { host in
-            let hostGames = games.filter { $0.hostID == host.id }
-            return hostGames.isEmpty ? nil : LibrarySection(title: host.name, games: hostGames, showsHost: false)
+        let favorites = games.filter(\.isFavorite)
+        guard query.isEmpty, !favorites.isEmpty, favorites.count < games.count else {
+            return [LibrarySection(title: "", games: games, showsHost: showsHost)]
         }
+        return [
+            LibrarySection(title: String(localized: "Favorites"), games: favorites, showsHost: showsHost),
+            LibrarySection(title: String(localized: "All Games"), games: games.filter { !$0.isFavorite }, showsHost: showsHost),
+        ]
     }
 
     private var matchingHosts: [HostItem] {
@@ -165,11 +162,7 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(matchingHosts) { host in
                 NavigationLink(value: PCRoute(hostID: host.id)) {
-                    HStack {
-                        Label(host.name, systemImage: "desktopcomputer")
-                        Spacer()
-                        HostStatusLabel(host: host)
-                    }
+                    LabeledContent(host.name, value: host.statusText)
                     .padding(.vertical, 10)
                     .contentShape(.rect)
                 }

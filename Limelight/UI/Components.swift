@@ -5,7 +5,7 @@ import UIKit
 struct BoxArtView: View {
     @Environment(HostStore.self) private var hosts
     let game: GameItem
-    var cornerRadius: CGFloat = 10
+    var cornerRadius = Metrics.posterRadius
 
     @State private var image: UIImage?
 
@@ -20,11 +20,11 @@ struct BoxArtView: View {
                         .resizable()
                         .scaledToFill()
                 } else {
-                    Text(game.name)
-                        .font(.footnote.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
-                        .padding(8)
+                    // The name is always next to the art, so a missing cover only needs an initial
+                    Text(game.name.prefix(1))
+                        .font(.largeTitle.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
             }
             .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
@@ -51,43 +51,27 @@ struct BoxArtView: View {
     }
 }
 
-/// A game's poster, with its name and PC below.
+/// A game's poster, with its name below. The line under the name says it's running, or which PC it's on.
 struct GameTile: View {
     let game: GameItem
     var showsHost = true
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             BoxArtView(game: game)
                 .aspectRatio(3 / 4, contentMode: .fit)
-                .overlay(alignment: .topLeading) {
-                    if game.isFavorite {
-                        Image(systemName: "star.fill")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Color.moonlightAccent)
-                            .padding(5)
-                            .background(.ultraThinMaterial, in: .circle)
-                            .padding(6)
-                    }
-                }
-                .overlay(alignment: .topTrailing) {
-                    if game.isRunning {
-                        Image(systemName: "play.fill")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(.black)
-                            .padding(6)
-                            .background(Color.moonlightAccent, in: .circle)
-                            .padding(6)
-                    }
-                }
                 .opacity(game.isHidden ? 0.4 : 1)
 
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(game.name)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
-                if showsHost {
+                    .font(.subheadline)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
+                if game.isRunning {
+                    Text("Running")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.moonlightAccent)
+                } else if showsHost {
                     Text(game.hostName)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -112,36 +96,137 @@ struct GameTile: View {
     }
 }
 
-/// A PC's status as a dot and a word.
-struct HostStatusLabel: View {
-    let host: HostItem
+/// A game's tile as a button: tap to open, touch and hold for the menu, and reachable with a controller.
+struct GameButton: View {
+    @Environment(HostStore.self) private var hosts
+    let game: GameItem
+    var showsHost = true
 
     var body: some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(color)
-                .frame(width: 7, height: 7)
+        Button {
+            hosts.open(game)
+        } label: {
+            GameTile(game: game, showsHost: showsHost)
+        }
+        .tileButtonStyle()
+        .contextMenu { GameMenu(game: game) }
+        .controllerFocusable(id: game.id) {
+            hosts.open(game)
+        } secondaryAction: {
+            hosts.optionsGame = game
+        }
+    }
+}
+
+/// The running game: its art, Resume and Quit.
+struct RunningGameRow: View {
+    @Environment(HostStore.self) private var hosts
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let game: GameItem
+    /// Off where the PC's name is already the heading above.
+    var showsHost = false
+
+    #if os(tvOS)
+    private static let artWidth: CGFloat = 180
+    #else
+    private static let artWidth: CGFloat = 88
+    #endif
+
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
+    }
+
+    var body: some View {
+        layout {
+            BoxArtView(game: game)
+                .aspectRatio(3 / 4, contentMode: .fit)
+                .frame(width: Self.artWidth)
                 .accessibilityHidden(true)
-            Text(text)
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
-    }
 
-    private var text: LocalizedStringKey {
-        switch host.status {
-        case .online: host.isPaired ? (host.runningAppID != nil ? "Playing" : "Online") : "Not Paired"
-        case .offline: "Offline"
-        case .unknown: "Checking…"
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(game.name)
+                        .font(.title3.weight(.semibold))
+                        .lineLimit(2)
+                    Text(showsHost ? "Running on \(game.hostName)" : "Running now")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+
+                HStack(spacing: 12) {
+                    Button("Resume", systemImage: "play.fill") { hosts.play(game) }
+                        .prominentButtonStyle()
+                    QuitGameButton(game: game)
+                }
+                .labelStyle(.titleAndIcon)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal)
+        .contextMenu { GameMenu(game: game) }
+        .controllerFocusable(id: game.id) {
+            hosts.play(game)
+        } secondaryAction: {
+            hosts.optionsGame = game
         }
     }
+}
 
-    private var color: Color {
-        switch host.status {
-        case .online: host.isPaired ? .green : .orange
-        case .offline: .secondary
-        case .unknown: .secondary.opacity(0.5)
+/// Closes the running game on its PC, after asking, since unsaved progress is lost.
+struct QuitGameButton: View {
+    @Environment(HostStore.self) private var hosts
+    let game: GameItem
+    @State private var isQuitting = false
+    @State private var isConfirming = false
+
+    var body: some View {
+        Button {
+            isConfirming = true
+        } label: {
+            if isQuitting {
+                ProgressView()
+            } else {
+                Text("Quit")
+            }
+        }
+        .buttonStyle(.bordered)
+        .tint(.primary)
+        .disabled(isQuitting)
+        .confirmationDialog("Quit \(game.name)?", isPresented: $isConfirming, titleVisibility: .visible) {
+            Button("Quit Game", role: .destructive) {
+                Task {
+                    isQuitting = true
+                    await hosts.quitOrExplain(game)
+                    isQuitting = false
+                }
+            }
+        } message: {
+            Text("Anything you haven't saved in the game is lost.")
+        }
+    }
+}
+
+extension HostStore {
+    /// Quits a game, and says why when the PC refused.
+    func quitOrExplain(_ game: GameItem) async {
+        guard !(await quit(on: game.hostID)) else { return }
+        alert = AlertMessage(
+            title: String(localized: "Couldn't Quit"),
+            message: String(localized: "The game was started on another device, or the PC didn't respond. Quit it on the PC.")
+        )
+    }
+}
+
+extension HostItem {
+    /// The PC's status in a word or two.
+    var statusText: String {
+        switch status {
+        case .unknown: String(localized: "Checking…")
+        case .offline: canWake ? String(localized: "Asleep") : String(localized: "Offline")
+        case .online: isPaired ? String(localized: "Online") : String(localized: "Not Paired")
         }
     }
 }
@@ -166,7 +251,7 @@ struct GameMenu: View {
 
         if game.isRunning {
             Button(role: .destructive) {
-                Task { await quit() }
+                Task { await hosts.quitOrExplain(game) }
             } label: {
                 Label("Quit Game", systemImage: "xmark.circle")
             }
@@ -190,15 +275,6 @@ struct GameMenu: View {
             } else {
                 Label("Hide Game", systemImage: "eye.slash")
             }
-        }
-    }
-
-    private func quit() async {
-        if !(await hosts.quit(on: game.hostID)) {
-            hosts.alert = AlertMessage(
-                title: String(localized: "Couldn't Quit"),
-                message: String(localized: "The game was started on another device, or the PC didn't respond. Quit it on the PC.")
-            )
         }
     }
 }
